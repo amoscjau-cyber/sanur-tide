@@ -655,7 +655,7 @@
         }
 
         function pickClosestPlane(data) {
-            var list = (data && data.ac) ? data.ac : [];
+            var list = (data && (data.ac || data.aircraft)) ? (data.ac || data.aircraft) : [];
             var best = null;
             var count = 0;
             for (var i = 0; i < list.length; i++) {
@@ -802,36 +802,59 @@
             if (!skipLookup) { lookupDetails(planeInfo); }
         }
 
+        // Several free ADS-B services share the same data format. If one is
+        // down or blocked, the next one is tried automatically.
+        var PLANE_SOURCES = [
+            { name: 'lol',  url: function(lat, lon, nm) { return PROTO + '//api.adsb.lol/v2/lat/' + lat + '/lon/' + lon + '/dist/' + nm; } },
+            { name: 'one',  url: function(lat, lon, nm) { return PROTO + '//api.adsb.one/v2/point/' + lat + '/' + lon + '/' + nm; } },
+            { name: 'live', url: function(lat, lon, nm) { return PROTO + '//api.airplanes.live/v2/point/' + lat + '/' + lon + '/' + nm; } },
+            { name: 'fi',   url: function(lat, lon, nm) { return PROTO + '//opendata.adsb.fi/api/v2/lat/' + lat + '/lon/' + lon + '/dist/' + nm; } }
+        ];
+        var planeSrcIdx = 0;   // the source that worked last time
+
+        function handlePlaneData(data, srcName, nm) {
+            var res = pickClosestPlane(data);
+            var p = res.best;
+            if (!p) {
+                setDebug('p', 'ok (' + srcName + '), none within ' + nm + ' nm');
+                return;
+            }
+            setDebug('p', 'ok (' + srcName + '), ' + res.count + ' nearby, closest ' + p.km.toFixed(1) + ' km');
+
+            var now = new Date().getTime();
+            if (p.km <= PLANE_ALERT_KM) {
+                if (planeInfo !== null && planeInfo.hex === p.hex) {
+                    planeInfo.altFt = p.altFt;   // same plane still on screen: refresh height
+                    renderPlane(planeInfo);
+                } else if (planeInfo === null && (!planeShownAt[p.hex] || now - planeShownAt[p.hex] > PLANE_COOLDOWN_MS)) {
+                    planeShownAt[p.hex] = now;
+                    showPlane(p);
+                }
+            }
+        }
+
+        function tryPlaneSource(idx, attempts, errs, nm) {
+            var src = PLANE_SOURCES[idx];
+            legacyGet(src.url(HOME_LAT, HOME_LON, nm), function(data) {
+                planeBusy = false;
+                planeSrcIdx = idx;
+                handlePlaneData(data, src.name, nm);
+            }, function(err) {
+                errs.push(src.name + ' ' + err);
+                if (attempts + 1 < PLANE_SOURCES.length) {
+                    tryPlaneSource((idx + 1) % PLANE_SOURCES.length, attempts + 1, errs, nm);
+                } else {
+                    planeBusy = false;
+                    setDebug('p', 'failed (' + errs.join(', ') + ')');
+                }
+            });
+        }
+
         function fetchPlanes() {
             if (planeBusy) { return; }
             planeBusy = true;
             var nm = Math.ceil(PLANE_ALERT_KM / 1.852) + 1;
-            var url = PROTO + '//api.adsb.lol/v2/lat/' + HOME_LAT + '/lon/' + HOME_LON + '/dist/' + nm;
-
-            legacyGet(url, function(data) {
-                planeBusy = false;
-                var res = pickClosestPlane(data);
-                var p = res.best;
-                if (!p) {
-                    setDebug('p', 'ok, none within ' + nm + ' nm');
-                    return;
-                }
-                setDebug('p', 'ok, ' + res.count + ' nearby, closest ' + p.km.toFixed(1) + ' km');
-
-                var now = new Date().getTime();
-                if (p.km <= PLANE_ALERT_KM) {
-                    if (planeInfo !== null && planeInfo.hex === p.hex) {
-                        planeInfo.altFt = p.altFt;   // same plane still on screen: refresh height
-                        renderPlane(planeInfo);
-                    } else if (planeInfo === null && (!planeShownAt[p.hex] || now - planeShownAt[p.hex] > PLANE_COOLDOWN_MS)) {
-                        planeShownAt[p.hex] = now;
-                        showPlane(p);
-                    }
-                }
-            }, function(err) {
-                planeBusy = false;
-                setDebug('p', 'failed (' + err + ')');
-            });
+            tryPlaneSource(planeSrcIdx, 0, [], nm);
         }
 
         updateAll();
