@@ -302,6 +302,9 @@
         var TIDE_LOW_M = 0.4;
 
         // Plane alert settings
+        // Address of your Cloudflare relay, e.g. 'https://sanur-planes.yourname.workers.dev'
+        // (no slash on the end). Leave '' to talk to the plane services directly.
+        var RELAY_URL = 'https://sanur-planes.amoscj-au.workers.dev';
         var HOME_LAT = -8.67;            // your location (Sanur)
         var HOME_LON = 115.26;
         var PLANE_ALERT_KM = 5;          // alert when a plane is closer than this
@@ -727,15 +730,27 @@
                 if (photo) {
                     var img = document.getElementById('pa-photo');
                     img.setAttribute('data-hex', info.hex);
-                    img.src = photo;
+                    img.src = RELAY_URL ? (RELAY_URL + '/img?u=' + encodeURIComponent(photo)) : photo;
                 }
             }
             planeInfo.dest = (fr && fr.destination) ? destText(fr.destination) : '';
             renderPlane(planeInfo);
         }
 
+        function detailsUrl(hex, callsign) {
+            if (RELAY_URL) {
+                return RELAY_URL + '/details?' + (hex ? 'hex=' + encodeURIComponent(hex) : '') +
+                       (hex && callsign ? '&' : '') + (callsign ? 'callsign=' + encodeURIComponent(callsign) : '');
+            }
+            if (hex) {
+                return PROTO + '//api.adsbdb.com/v0/aircraft/' + encodeURIComponent(hex) +
+                       (callsign ? '?callsign=' + encodeURIComponent(callsign) : '');
+            }
+            return PROTO + '//api.adsbdb.com/v0/callsign/' + encodeURIComponent(callsign);
+        }
+
         function lookupRoute(info) {
-            legacyGet(PROTO + '//api.adsbdb.com/v0/callsign/' + encodeURIComponent(info.callsign), function(data) {
+            legacyGet(detailsUrl('', info.callsign), function(data) {
                 applyDetails(info, data);
             }, function() {
                 if (stillShowing(info)) { planeInfo.dest = ''; renderPlane(planeInfo); }
@@ -744,9 +759,7 @@
 
         function lookupDetails(info) {
             if (!info.hex) { planeInfo.dest = ''; renderPlane(planeInfo); return; }
-            var url = PROTO + '//api.adsbdb.com/v0/aircraft/' + encodeURIComponent(info.hex);
-            if (info.callsign) { url += '?callsign=' + encodeURIComponent(info.callsign); }
-            legacyGet(url, function(data) {
+            legacyGet(detailsUrl(info.hex, info.callsign), function(data) {
                 applyDetails(info, data);
             }, function(err) {
                 if (err === 404 && info.callsign) {
@@ -810,6 +823,11 @@
             { name: 'live', url: function(lat, lon, nm) { return PROTO + '//api.airplanes.live/v2/point/' + lat + '/' + lon + '/' + nm; } },
             { name: 'fi',   url: function(lat, lon, nm) { return PROTO + '//opendata.adsb.fi/api/v2/lat/' + lat + '/lon/' + lon + '/dist/' + nm; } }
         ];
+        if (RELAY_URL) {
+            PLANE_SOURCES.unshift({ name: 'relay', url: function(lat, lon, nm) {
+                return RELAY_URL + '/planes?lat=' + lat + '&lon=' + lon + '&nm=' + nm;
+            } });
+        }
         var planeSrcIdx = 0;   // the source that worked last time
 
         function handlePlaneData(data, srcName, nm) {
