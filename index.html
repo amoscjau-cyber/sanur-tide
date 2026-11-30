@@ -305,6 +305,9 @@
         // Address of your Cloudflare relay, e.g. 'https://sanur-planes.yourname.workers.dev'
         // (no slash on the end). Leave '' to talk to the plane services directly.
         var RELAY_URL = 'https://sanur-planes.amoscj-au.workers.dev';
+        // Address of your Google Apps Script relay (works on old tablets that
+        // can't reach Cloudflare), e.g. 'https://script.google.com/macros/s/XXXX/exec'
+        var GOOGLE_RELAY_URL = 'https://script.google.com/macros/s/AKfycbzbRYVeXK15RCCRpp7oCn0q-7Uy4fxZrJTAAakBJkiQwbQs7y4Kdj9HTcDFpGPJUvBk/exec';
         var HOME_LAT = -8.67;            // your location (Sanur)
         var HOME_LON = 115.26;
         var PLANE_ALERT_KM = 5;          // alert when a plane is closer than this
@@ -730,7 +733,13 @@
                 if (photo) {
                     var img = document.getElementById('pa-photo');
                     img.setAttribute('data-hex', info.hex);
-                    img.src = RELAY_URL ? (RELAY_URL + '/img?u=' + encodeURIComponent(photo)) : photo;
+                    if (GOOGLE_RELAY_URL) {
+                        jsonpGet(GOOGLE_RELAY_URL + '?route=img&u=' + encodeURIComponent(photo), function(d) {
+                            if (d && d.data && stillShowing(info)) { img.src = d.data; }
+                        }, function() {});
+                    } else {
+                        img.src = RELAY_URL ? (RELAY_URL + '/img?u=' + encodeURIComponent(photo)) : photo;
+                    }
                 }
             }
             planeInfo.dest = (fr && fr.destination) ? destText(fr.destination) : '';
@@ -749,8 +758,23 @@
             return PROTO + '//api.adsbdb.com/v0/callsign/' + encodeURIComponent(callsign);
         }
 
+        // Aircraft details: Google relay first if set, otherwise the usual route
+        function detailsGet(hex, callsign, ok, bad) {
+            if (GOOGLE_RELAY_URL) {
+                jsonpGet(GOOGLE_RELAY_URL + '?route=details' +
+                         (hex ? '&hex=' + encodeURIComponent(hex) : '') +
+                         (callsign ? '&callsign=' + encodeURIComponent(callsign) : ''),
+                    function(d) {
+                        if (d && d.status === 200 && d.data) { ok(d.data); }
+                        else { bad(d && d.status ? d.status : (d && d.error ? d.error : 'bad data')); }
+                    }, bad);
+            } else {
+                legacyGet(detailsUrl(hex, callsign), ok, bad);
+            }
+        }
+
         function lookupRoute(info) {
-            legacyGet(detailsUrl('', info.callsign), function(data) {
+            detailsGet('', info.callsign, function(data) {
                 applyDetails(info, data);
             }, function() {
                 if (stillShowing(info)) { planeInfo.dest = ''; renderPlane(planeInfo); }
@@ -759,7 +783,7 @@
 
         function lookupDetails(info) {
             if (!info.hex) { planeInfo.dest = ''; renderPlane(planeInfo); return; }
-            legacyGet(detailsUrl(info.hex, info.callsign), function(data) {
+            detailsGet(info.hex, info.callsign, function(data) {
                 applyDetails(info, data);
             }, function(err) {
                 if (err === 404 && info.callsign) {
@@ -815,6 +839,39 @@
             if (!skipLookup) { lookupDetails(planeInfo); }
         }
 
+        // Loads data with a <script> tag instead of XMLHttpRequest. Works on any
+        // old browser and follows Google's redirects without special permission.
+        var jsonpCount = 0;
+        function jsonpGet(url, callback, onError) {
+            var name = 'jsonp' + (++jsonpCount) + '_' + new Date().getTime();
+            var done = false;
+            var timer = null;
+            var script = document.createElement('script');
+            function finish() {
+                done = true;
+                if (timer) { clearTimeout(timer); }
+                try { delete window[name]; } catch (e) { window[name] = undefined; }
+                if (script.parentNode) { script.parentNode.removeChild(script); }
+            }
+            window[name] = function(data) {
+                if (done) { return; }
+                finish();
+                callback(data);
+            };
+            script.onerror = function() {
+                if (done) { return; }
+                finish();
+                if (onError) { onError('script error'); }
+            };
+            timer = setTimeout(function() {
+                if (done) { return; }
+                finish();
+                if (onError) { onError('timeout'); }
+            }, 20000);
+            script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + name;
+            document.getElementsByTagName('head')[0].appendChild(script);
+        }
+
         // Several free ADS-B services share the same data format. If one is
         // down or blocked, the next one is tried automatically.
         var PLANE_SOURCES = [
@@ -826,6 +883,11 @@
         if (RELAY_URL) {
             PLANE_SOURCES.unshift({ name: 'relay', url: function(lat, lon, nm) {
                 return RELAY_URL + '/planes?lat=' + lat + '&lon=' + lon + '&nm=' + nm;
+            } });
+        }
+        if (GOOGLE_RELAY_URL) {
+            PLANE_SOURCES.unshift({ name: 'google', jsonp: true, url: function(lat, lon, nm) {
+                return GOOGLE_RELAY_URL + '?route=planes&lat=' + lat + '&lon=' + lon + '&nm=' + nm;
             } });
         }
         var planeSrcIdx = 0;   // the source that worked last time
@@ -853,11 +915,8 @@
 
         function tryPlaneSource(idx, attempts, errs, nm) {
             var src = PLANE_SOURCES[idx];
-            legacyGet(src.url(HOME_LAT, HOME_LON, nm), function(data) {
-                planeBusy = false;
-                planeSrcIdx = idx;
-                handlePlaneData(data, src.name, nm);
-            }, function(err) {
+            var getter = src.jsonp ? jsonpGet : legacyGet;
+            var failed = function(err) {
                 errs.push(src.name + ' ' + err);
                 if (attempts + 1 < PLANE_SOURCES.length) {
                     tryPlaneSource((idx + 1) % PLANE_SOURCES.length, attempts + 1, errs, nm);
@@ -865,7 +924,13 @@
                     planeBusy = false;
                     setDebug('p', 'failed (' + errs.join(', ') + ')');
                 }
-            });
+            };
+            getter(src.url(HOME_LAT, HOME_LON, nm), function(data) {
+                if (data && data.error) { failed(data.error); return; }
+                planeBusy = false;
+                planeSrcIdx = idx;
+                handlePlaneData(data, src.name, nm);
+            }, failed);
         }
 
         function fetchPlanes() {
