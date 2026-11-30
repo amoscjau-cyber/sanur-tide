@@ -2,7 +2,7 @@
   "weather": {
     "latitude": -8.611599,
     "longitude": 115.249565,
-    "generationtime_ms": 0.32973289489746094,
+    "generationtime_ms": 0.39565563201904297,
     "utc_offset_seconds": 0,
     "timezone": "GMT",
     "timezone_abbreviation": "GMT",
@@ -15,10 +15,10 @@
       "weather_code": "wmo code"
     },
     "current": {
-      "time": "2026-11-30T12:15",
+      "time": "2026-11-30T14:45",
       "interval": 900,
-      "temperature_2m": 26.1,
-      "apparent_temperature": 32.7,
+      "temperature_2m": 25.2,
+      "apparent_temperature": 30.5,
       "weather_code": 3
     }
   },
