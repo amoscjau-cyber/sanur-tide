@@ -167,59 +167,6 @@
         .status-dot.live {
             background-color: #28cd41;
         }
-        /* Plane-overhead alert (full-screen overlay) */
-        #plane-alert {
-            display: none;
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            z-index: 100;
-            background-color: #000000;
-            border: 12px solid #ffb300;
-            padding: 20px 30px;
-            flex-direction: column;
-            justify-content: center;
-            text-align: center;
-        }
-        #plane-alert.active { display: flex; }
-        .pa-label {
-            font-size: 1.6rem;
-            font-weight: 700;
-            color: #ffb300;
-            letter-spacing: 2px;
-        }
-        .pa-pic {
-            height: 28vh;
-            margin: 8px 0 14px 0;
-        }
-        .pa-pic #pa-sil { height: 100%; }
-        .pa-pic img {
-            max-height: 100%;
-            max-width: 100%;
-            border-radius: 12px;
-            border: 2px solid #333333;
-        }
-        .pa-name {
-            font-size: 3.6rem;
-            font-weight: 700;
-            line-height: 1.1;
-        }
-        .pa-code {
-            font-size: 1.8rem;
-            color: #999999;
-            margin-top: 6px;
-            min-height: 1.8rem;
-        }
-        .pa-dest {
-            font-size: 3rem;
-            font-weight: 500;
-            margin-top: 16px;
-        }
-        .pa-alt {
-            font-size: 4.2rem;
-            font-weight: 700;
-            color: #ffb300;
-            margin-top: 10px;
-        }
     </style>
 </head>
 <body>
@@ -242,6 +189,7 @@
             </div>
             <div class="tide-height" id="tide-height">-- m</div>
             <div class="tide-details" id="tide-desc">Calculating next tide</div>
+            <div class="tide-details" id="tide-last" style="margin-top: 4px;"></div>
         </div>
     </div>
 
@@ -277,19 +225,6 @@
         </div>
     </div>
 
-    <!-- Plane overhead alert -->
-    <div id="plane-alert">
-        <div class="pa-label">✈️ PLANE OVERHEAD</div>
-        <div class="pa-pic">
-            <div id="pa-sil"></div>
-            <img id="pa-photo" alt="" style="display:none;">
-        </div>
-        <div class="pa-name" id="pa-name">--</div>
-        <div class="pa-code" id="pa-code"></div>
-        <div class="pa-dest" id="pa-dest">--</div>
-        <div class="pa-alt" id="pa-alt">--</div>
-    </div>
-
     <div id="debug" style="position:fixed; left:12px; bottom:3px; font-size:16px; color:#888888;"></div>
 
     <script>
@@ -301,30 +236,16 @@
         var TIDE_HIGH_M = 2.0;
         var TIDE_LOW_M = 0.4;
 
-        // Plane alert settings
-        // Address of your Cloudflare relay, e.g. 'https://sanur-planes.yourname.workers.dev'
-        // (no slash on the end). Leave '' to talk to the plane services directly.
-        var RELAY_URL = 'https://sanur-planes.amoscj-au.workers.dev';
-        // Address of your Google Apps Script relay (works on old tablets that
-        // can't reach Cloudflare), e.g. 'https://script.google.com/macros/s/XXXX/exec'
-        var GOOGLE_RELAY_URL = 'https://script.google.com/macros/s/AKfycbzbRYVeXK15RCCRpp7oCn0q-7Uy4fxZrJTAAakBJkiQwbQs7y4Kdj9HTcDFpGPJUvBk/exec';
-        var HOME_LAT = -8.67;            // your location (Sanur)
-        var HOME_LON = 115.26;
-        var PLANE_ALERT_KM = 5;          // alert when a plane is closer than this
-        var PLANE_POLL_MS = 15000;       // check every 15 seconds
-        var PLANE_SHOW_MS = 25000;       // keep the alert on screen this long
-        var PLANE_COOLDOWN_MS = 600000;  // don't re-alert the same plane for 10 min
-
         function formatNumberCommas(num) {
             return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
         }
 
         // Tiny status line at the bottom-left to show why a fetch failed
-        var dbg = { w: 'loading', r: 'loading', p: 'loading' };
+        var dbg = { w: 'loading', r: 'loading' };
         function setDebug(key, msg) {
             dbg[key] = msg;
             var el = document.getElementById('debug');
-            if (el) { el.innerText = 'Weather: ' + dbg.w + '  |  Rate: ' + dbg.r + '  |  Planes: ' + dbg.p; }
+            if (el) { el.innerText = 'Weather: ' + dbg.w + '  |  Rate: ' + dbg.r; }
         }
 
         function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -391,6 +312,11 @@
                 }
 
                 document.getElementById('tide-desc').innerText = 'Next ' + tideLabel.toLowerCase() + ' expected at ' + formatTime12(nextEventDate);
+
+                // The tide before this one is the opposite kind, one half-cycle earlier
+                var lastEventDate = new Date(nextEventMs - halfCycleMs);
+                var lastLabel = isNextHigh ? 'low tide' : 'high tide';
+                document.getElementById('tide-last').innerText = 'Last ' + lastLabel + ' at ' + formatTime12(lastEventDate);
 
                 // Estimated tide height (smooth cosine between low and high)
                 var midM = (TIDE_HIGH_M + TIDE_LOW_M) / 2;
@@ -577,389 +503,13 @@
             }, fetchRateDirect);
         }
 
-        // ---------- Planes overhead ----------
-        // Live positions: adsb.lol (free, no key).
-        // Destination + photo: adsbdb.com (free, no key).
-        var planeBusy = false;
-        var planeShownAt = {};     // hex -> time last alerted
-        var planeInfo = null;      // what is currently on screen (null = nothing)
-        var planeHideTimer = null;
-        var planeFlashTimer = null;
-
-        function toRad(d) { return d * Math.PI / 180; }
-
-        function distKm(lat1, lon1, lat2, lon2) {
-            var dLat = toRad(lat2 - lat1);
-            var dLon = toRad(lon2 - lon1);
-            var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
-
-        function titleCase(str) {
-            return str.toLowerCase().replace(/(^|[\s(])([a-z])/g, function(m, pre, ch) {
-                return pre + ch.toUpperCase();
-            });
-        }
-
-        // ----- Aircraft silhouettes (drawn in code, used when there is no photo) -----
-        function svgWrap(inner) {
-            return '<svg viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:100%;" fill="#ffb300">' + inner + '</svg>';
-        }
-
-        var SILHOUETTES = {
-            narrow: svgWrap(
-                '<path d="M100 8 C107 8 109 30 109 52 L109 150 C109 168 104 184 100 194 C96 184 91 168 91 150 L91 52 C91 30 93 8 100 8 Z"/>' +
-                '<polygon points="91,70 18,120 18,131 91,106"/><polygon points="109,70 182,120 182,131 109,106"/>' +
-                '<polygon points="91,160 62,182 62,190 91,178"/><polygon points="109,160 138,182 138,190 109,178"/>' +
-                '<ellipse cx="60" cy="88" rx="6" ry="11"/><ellipse cx="140" cy="88" rx="6" ry="11"/>'),
-            wide: svgWrap(
-                '<path d="M100 6 C110 6 113 30 113 54 L113 148 C113 168 107 186 100 196 C93 186 87 168 87 148 L87 54 C87 30 90 6 100 6 Z"/>' +
-                '<polygon points="87,66 8,124 8,137 87,110"/><polygon points="113,66 192,124 192,137 113,110"/>' +
-                '<polygon points="87,158 54,184 54,192 87,176"/><polygon points="113,158 146,184 146,192 113,176"/>' +
-                '<ellipse cx="50" cy="94" rx="7" ry="13"/><ellipse cx="150" cy="94" rx="7" ry="13"/>'),
-            four: svgWrap(
-                '<path d="M100 6 C110 6 113 30 113 54 L113 148 C113 168 107 186 100 196 C93 186 87 168 87 148 L87 54 C87 30 90 6 100 6 Z"/>' +
-                '<polygon points="87,66 8,124 8,137 87,110"/><polygon points="113,66 192,124 192,137 113,110"/>' +
-                '<polygon points="87,158 54,184 54,192 87,176"/><polygon points="113,158 146,184 146,192 113,176"/>' +
-                '<ellipse cx="66" cy="82" rx="7" ry="13"/><ellipse cx="134" cy="82" rx="7" ry="13"/>' +
-                '<ellipse cx="36" cy="106" rx="7" ry="13"/><ellipse cx="164" cy="106" rx="7" ry="13"/>'),
-            prop: svgWrap(
-                '<path d="M100 10 C106 10 107 30 107 50 L107 150 C107 168 104 184 100 192 C96 184 93 168 93 150 L93 50 C93 30 94 10 100 10 Z"/>' +
-                '<polygon points="93,74 12,74 12,92 93,94"/><polygon points="107,74 188,74 188,92 107,94"/>' +
-                '<rect x="52" y="58" width="9" height="40" rx="3"/><rect x="139" y="58" width="9" height="40" rx="3"/>' +
-                '<rect x="38" y="54" width="37" height="3"/><rect x="125" y="54" width="37" height="3"/>' +
-                '<polygon points="93,160 66,172 66,183 93,182"/><polygon points="107,160 134,172 134,183 107,182"/>'),
-            light: svgWrap(
-                '<path d="M100 20 C104 20 105 36 105 50 L105 156 C105 170 103 182 100 190 C97 182 95 170 95 156 L95 50 C95 36 96 20 100 20 Z"/>' +
-                '<polygon points="95,80 26,80 26,98 95,98"/><polygon points="105,80 174,80 174,98 105,98"/>' +
-                '<rect x="86" y="14" width="28" height="4"/>' +
-                '<polygon points="95,166 70,172 70,184 95,182"/><polygon points="105,166 130,172 130,184 105,182"/>'),
-            heli: svgWrap(
-                '<ellipse cx="100" cy="92" rx="16" ry="28"/><rect x="97" y="112" width="6" height="68"/>' +
-                '<polygon points="94,168 106,168 110,188 90,188"/>' +
-                '<line x1="35" y1="27" x2="165" y2="157" stroke="#ffb300" stroke-width="6"/>' +
-                '<line x1="165" y1="27" x2="35" y2="157" stroke="#ffb300" stroke-width="6"/>' +
-                '<circle cx="100" cy="92" r="7"/>')
-        };
-
-        // Pick a silhouette from the ICAO type code, falling back to ADS-B category
-        function planeKind(code, cat) {
-            code = (code || '').toUpperCase();
-            cat = (cat || '').toUpperCase();
-            if (/^(B74|A38|A34|A124|B52)/.test(code) || code === 'C17') { return 'four'; }
-            if (/^(B76|B77|B78|A33|A35|A30B|A306|A310|MD11|DC10|IL96)/.test(code)) { return 'wide'; }
-            if (/^(B73|B37|B38|B39|B3X|A31|A32|A19N|A20N|A21N|B75|E1[3-9]|E29|E75|CRJ|BCS|MD8|MD9|B71|F100|F70|F28|SU9|C919)/.test(code)) { return 'narrow'; }
-            if (/^(AT4|AT5|AT7|DH8|DHC|SF3|B19|JS|F50|E12|C208|PC12|PC6|AN2|AN3|C130|MA60|BE9|BE20|BE30)/.test(code)) { return 'prop'; }
-            if (/^(EC\d\d|AS\d\d|AW\d\d|B06|B47|B407|B412|B429|R22|R44|R66|S76|S92|A109|A119|A139|H60|MI\d+|KA\d+)$/.test(code)) { return 'heli'; }
-            if (/^(C1\d\d|C2\d\d|C3\d\d|PA\d\d|SR2\d|DA\d\d|P28|M20|TB\d\d|AA5)/.test(code)) { return 'light'; }
-            if (cat === 'A7') { return 'heli'; }
-            if (cat === 'A1') { return 'light'; }
-            if (cat === 'A2') { return 'prop'; }
-            if (cat === 'A5') { return 'wide'; }
-            return 'narrow';
-        }
-
-        function pickClosestPlane(data) {
-            var list = (data && (data.ac || data.aircraft)) ? (data.ac || data.aircraft) : [];
-            var best = null;
-            var count = 0;
-            for (var i = 0; i < list.length; i++) {
-                var a = list[i];
-                if (typeof a.lat !== 'number' || typeof a.lon !== 'number') { continue; }
-                if (typeof a.alt_baro !== 'number') { continue; } // skips "ground" / no altitude
-                var km = distKm(HOME_LAT, HOME_LON, a.lat, a.lon);
-                count++;
-                if (best === null || km < best.km) {
-                    best = {
-                        hex: a.hex || '',
-                        callsign: (a.flight || '').replace(/\s+$/, ''),
-                        type: a.t || '',
-                        desc: a.desc || '',
-                        cat: a.category || '',
-                        km: km,
-                        altFt: Math.round(a.alt_baro)
-                    };
-                }
-            }
-            return { best: best, count: count };
-        }
-
-        function destText(d) {
-            if (!d) { return ''; }
-            var city = d.municipality || d.name || '';
-            var code = d.iata_code || d.icao_code || '';
-            return city + (code ? ' (' + code + ')' : '');
-        }
-
-        function renderPlane(info) {
-            document.getElementById('pa-name').innerText = info.name || info.type || 'Unknown aircraft';
-            document.getElementById('pa-code').innerText = (info.name && info.type) ? info.type : '';
-
-            var dest;
-            if (info.dest === null) { dest = 'Destination: looking up…'; }
-            else if (info.dest === '') { dest = 'Destination unknown'; }
-            else { dest = 'To ' + info.dest; }
-            document.getElementById('pa-dest').innerText = dest;
-
-            document.getElementById('pa-alt').innerText = formatNumberCommas(info.altFt) + ' ft';
-        }
-
-        function setSilhouette(info) {
-            document.getElementById('pa-sil').innerHTML = SILHOUETTES[planeKind(info.type, info.cat)];
-        }
-
-        function stillShowing(info) {
-            return planeInfo !== null && planeInfo.hex === info.hex;
-        }
-
-        // Fill in photo, type name and destination from adsbdb once it answers
-        function applyDetails(info, data) {
-            if (!stillShowing(info)) { return; }
-            var r = data && data.response;
-            var ac = r && r.aircraft;
-            var fr = r && r.flightroute;
-
-            if (ac) {
-                if (!planeInfo.name) {
-                    var nm = ((ac.manufacturer || '') + ' ' + (ac.type || '')).replace(/^\s+|\s+$/g, '');
-                    if (nm) { planeInfo.name = titleCase(nm); }
-                }
-                if (!planeInfo.type && ac.icao_type) {
-                    planeInfo.type = ac.icao_type;
-                    setSilhouette(planeInfo);
-                }
-                var photo = ac.url_photo_thumbnail || ac.url_photo;
-                if (photo) {
-                    var img = document.getElementById('pa-photo');
-                    img.setAttribute('data-hex', info.hex);
-                    if (GOOGLE_RELAY_URL) {
-                        jsonpGet(GOOGLE_RELAY_URL + '?route=img&u=' + encodeURIComponent(photo), function(d) {
-                            if (d && d.data && stillShowing(info)) { img.src = d.data; }
-                        }, function() {});
-                    } else {
-                        img.src = RELAY_URL ? (RELAY_URL + '/img?u=' + encodeURIComponent(photo)) : photo;
-                    }
-                }
-            }
-            planeInfo.dest = (fr && fr.destination) ? destText(fr.destination) : '';
-            renderPlane(planeInfo);
-        }
-
-        function detailsUrl(hex, callsign) {
-            if (RELAY_URL) {
-                return RELAY_URL + '/details?' + (hex ? 'hex=' + encodeURIComponent(hex) : '') +
-                       (hex && callsign ? '&' : '') + (callsign ? 'callsign=' + encodeURIComponent(callsign) : '');
-            }
-            if (hex) {
-                return PROTO + '//api.adsbdb.com/v0/aircraft/' + encodeURIComponent(hex) +
-                       (callsign ? '?callsign=' + encodeURIComponent(callsign) : '');
-            }
-            return PROTO + '//api.adsbdb.com/v0/callsign/' + encodeURIComponent(callsign);
-        }
-
-        // Aircraft details: Google relay first if set, otherwise the usual route
-        function detailsGet(hex, callsign, ok, bad) {
-            if (GOOGLE_RELAY_URL) {
-                jsonpGet(GOOGLE_RELAY_URL + '?route=details' +
-                         (hex ? '&hex=' + encodeURIComponent(hex) : '') +
-                         (callsign ? '&callsign=' + encodeURIComponent(callsign) : ''),
-                    function(d) {
-                        if (d && d.status === 200 && d.data) { ok(d.data); }
-                        else { bad(d && d.status ? d.status : (d && d.error ? d.error : 'bad data')); }
-                    }, bad);
-            } else {
-                legacyGet(detailsUrl(hex, callsign), ok, bad);
-            }
-        }
-
-        function lookupRoute(info) {
-            detailsGet('', info.callsign, function(data) {
-                applyDetails(info, data);
-            }, function() {
-                if (stillShowing(info)) { planeInfo.dest = ''; renderPlane(planeInfo); }
-            });
-        }
-
-        function lookupDetails(info) {
-            if (!info.hex) { planeInfo.dest = ''; renderPlane(planeInfo); return; }
-            detailsGet(info.hex, info.callsign, function(data) {
-                applyDetails(info, data);
-            }, function(err) {
-                if (err === 404 && info.callsign) {
-                    lookupRoute(info); // aircraft not in database: try the flight route on its own
-                } else if (stillShowing(info)) {
-                    planeInfo.dest = '';
-                    renderPlane(planeInfo);
-                }
-            });
-        }
-
-        function hidePlane() {
-            planeInfo = null;
-            document.getElementById('plane-alert').className = '';
-            if (planeFlashTimer) { clearInterval(planeFlashTimer); planeFlashTimer = null; }
-        }
-
-        function showPlane(p, skipLookup) {
-            planeInfo = {
-                hex: p.hex,
-                callsign: p.callsign,
-                type: p.type,
-                name: p.desc ? titleCase(p.desc) : '',
-                cat: p.cat,
-                altFt: p.altFt,
-                dest: null
-            };
-
-            // start with the silhouette; swap to a photo if one loads
-            var img = document.getElementById('pa-photo');
-            var sil = document.getElementById('pa-sil');
-            img.style.display = 'none';
-            img.removeAttribute('src');
-            sil.style.display = 'block';
-            setSilhouette(planeInfo);
-            renderPlane(planeInfo);
-
-            var box = document.getElementById('plane-alert');
-            box.className = 'active';
-
-            // flashing border
-            if (planeFlashTimer) { clearInterval(planeFlashTimer); }
-            var on = true;
-            planeFlashTimer = setInterval(function() {
-                on = !on;
-                box.style.borderColor = on ? '#ffb300' : '#6b4a00';
-            }, 500);
-
-            // go back to the dashboard after 25 seconds
-            if (planeHideTimer) { clearTimeout(planeHideTimer); }
-            planeHideTimer = setTimeout(hidePlane, PLANE_SHOW_MS);
-
-            if (!skipLookup) { lookupDetails(planeInfo); }
-        }
-
-        // Loads data with a <script> tag instead of XMLHttpRequest. Works on any
-        // old browser and follows Google's redirects without special permission.
-        var jsonpCount = 0;
-        function jsonpGet(url, callback, onError) {
-            var name = 'jsonp' + (++jsonpCount) + '_' + new Date().getTime();
-            var done = false;
-            var timer = null;
-            var script = document.createElement('script');
-            function finish() {
-                done = true;
-                if (timer) { clearTimeout(timer); }
-                try { delete window[name]; } catch (e) { window[name] = undefined; }
-                if (script.parentNode) { script.parentNode.removeChild(script); }
-            }
-            window[name] = function(data) {
-                if (done) { return; }
-                finish();
-                callback(data);
-            };
-            script.onerror = function() {
-                if (done) { return; }
-                finish();
-                if (onError) { onError('script error'); }
-            };
-            timer = setTimeout(function() {
-                if (done) { return; }
-                finish();
-                if (onError) { onError('timeout'); }
-            }, 20000);
-            script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + name;
-            document.getElementsByTagName('head')[0].appendChild(script);
-        }
-
-        // Several free ADS-B services share the same data format. If one is
-        // down or blocked, the next one is tried automatically.
-        var PLANE_SOURCES = [
-            { name: 'lol',  url: function(lat, lon, nm) { return PROTO + '//api.adsb.lol/v2/lat/' + lat + '/lon/' + lon + '/dist/' + nm; } },
-            { name: 'one',  url: function(lat, lon, nm) { return PROTO + '//api.adsb.one/v2/point/' + lat + '/' + lon + '/' + nm; } },
-            { name: 'live', url: function(lat, lon, nm) { return PROTO + '//api.airplanes.live/v2/point/' + lat + '/' + lon + '/' + nm; } },
-            { name: 'fi',   url: function(lat, lon, nm) { return PROTO + '//opendata.adsb.fi/api/v2/lat/' + lat + '/lon/' + lon + '/dist/' + nm; } }
-        ];
-        if (RELAY_URL) {
-            PLANE_SOURCES.unshift({ name: 'relay', url: function(lat, lon, nm) {
-                return RELAY_URL + '/planes?lat=' + lat + '&lon=' + lon + '&nm=' + nm;
-            } });
-        }
-        if (GOOGLE_RELAY_URL) {
-            PLANE_SOURCES.unshift({ name: 'google', jsonp: true, url: function(lat, lon, nm) {
-                return GOOGLE_RELAY_URL + '?route=planes&lat=' + lat + '&lon=' + lon + '&nm=' + nm;
-            } });
-        }
-        var planeSrcIdx = 0;   // the source that worked last time
-
-        function handlePlaneData(data, srcName, nm) {
-            var res = pickClosestPlane(data);
-            var p = res.best;
-            if (!p) {
-                setDebug('p', 'ok (' + srcName + '), none within ' + nm + ' nm');
-                return;
-            }
-            setDebug('p', 'ok (' + srcName + '), ' + res.count + ' nearby, closest ' + p.km.toFixed(1) + ' km');
-
-            var now = new Date().getTime();
-            if (p.km <= PLANE_ALERT_KM) {
-                if (planeInfo !== null && planeInfo.hex === p.hex) {
-                    planeInfo.altFt = p.altFt;   // same plane still on screen: refresh height
-                    renderPlane(planeInfo);
-                } else if (planeInfo === null && (!planeShownAt[p.hex] || now - planeShownAt[p.hex] > PLANE_COOLDOWN_MS)) {
-                    planeShownAt[p.hex] = now;
-                    showPlane(p);
-                }
-            }
-        }
-
-        function tryPlaneSource(idx, attempts, errs, nm) {
-            var src = PLANE_SOURCES[idx];
-            var getter = src.jsonp ? jsonpGet : legacyGet;
-            var failed = function(err) {
-                errs.push(src.name + ' ' + err);
-                if (attempts + 1 < PLANE_SOURCES.length) {
-                    tryPlaneSource((idx + 1) % PLANE_SOURCES.length, attempts + 1, errs, nm);
-                } else {
-                    planeBusy = false;
-                    setDebug('p', 'failed (' + errs.join(', ') + ')');
-                }
-            };
-            getter(src.url(HOME_LAT, HOME_LON, nm), function(data) {
-                if (data && data.error) { failed(data.error); return; }
-                planeBusy = false;
-                planeSrcIdx = idx;
-                handlePlaneData(data, src.name, nm);
-            }, failed);
-        }
-
-        function fetchPlanes() {
-            if (planeBusy) { return; }
-            planeBusy = true;
-            var nm = Math.ceil(PLANE_ALERT_KM / 1.852) + 1;
-            tryPlaneSource(planeSrcIdx, 0, [], nm);
-        }
-
         updateAll();
         fetchWeather();
         fetchExchangeRate();
-        fetchPlanes();
-
-        // Preview the alert without waiting for a plane: add #testplane to the page
-        // address. Try a type too, e.g. #testplane-A388, -B77W, -AT72, -C172, -EC35
-        var testMatch = window.location.hash.match(/^#testplane-?(\w*)$/);
-        if (testMatch) {
-            var testType = (testMatch[1] || 'B738').toUpperCase();
-            showPlane({ hex: 'test', callsign: 'TEST123', type: testType,
-                        desc: testMatch[1] ? '' : 'BOEING 737-800', cat: '', altFt: 3200 }, true);
-            planeInfo.dest = 'Singapore (SIN)';
-            renderPlane(planeInfo);
-        }
 
         setInterval(updateAll, 1000);
         setInterval(fetchWeather, 900000);       // Every 15 minutes
         setInterval(fetchExchangeRate, 3600000); // Every 1 hour
-        setInterval(fetchPlanes, PLANE_POLL_MS); // Plane check
     </script>
 </body>
 </html>
