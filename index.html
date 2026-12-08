@@ -78,25 +78,19 @@
         }
         .weather-card {
             display: flex;
+            flex-direction: column;
             align-items: center;
-            justify-content: space-between;
+            justify-content: center;
+            padding: 14px 30px;
         }
-        .weather-left {
-            display: flex;
-            align-items: center;
+        .gauge {
+            height: 34vh;
+            width: 34vh;
         }
-        .weather-icon {
-            font-size: 2.8rem;
-            margin-right: 20px;
-        }
-        .weather-temp {
-            font-size: 3.4rem;
-            font-weight: 600;
-        }
-        .weather-details {
-            font-size: 1.4rem;
-            color: #999999;
-            text-align: right;
+        .weather-place {
+            font-size: 1.3rem;
+            color: #777777;
+            margin-top: 2px;
         }
         .bottom-row {
             display: flex;
@@ -193,20 +187,17 @@
         </div>
     </div>
 
-    <!-- Weather / Real Feel Box -->
+    <!-- RealFeel gauge -->
     <div class="card weather-card">
-        <div class="weather-left">
-            <span class="weather-icon">🌡️</span>
-            <div>
-                <div class="weather-temp" id="temp-display">30°C</div>
-            </div>
-        </div>
-        <div class="weather-details">
-            <div id="feels-like">RealFeel® 35°C</div>
-            <div style="font-size: 1.1rem; color: #777777; margin-top: 4px;">
-                Sanur, Bali <span id="weather-dot" class="status-dot"></span>
-            </div>
-        </div>
+        <svg class="gauge" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="100" cy="100" r="80" fill="none" stroke="#242424" stroke-width="16"
+                    stroke-linecap="round" stroke-dasharray="377 503" transform="rotate(135 100 100)"/>
+            <circle id="gauge-arc" cx="100" cy="100" r="80" fill="none" stroke="#ff9f0a" stroke-width="16"
+                    stroke-linecap="round" stroke-dasharray="1 503" transform="rotate(135 100 100)"/>
+            <text id="gauge-num" x="100" y="118" text-anchor="middle" font-size="66" font-weight="700" fill="#ffffff">--°</text>
+            <text x="100" y="148" text-anchor="middle" font-size="17" fill="#999999">RealFeel</text>
+        </svg>
+        <div class="weather-place">Sanur, Bali <span id="weather-dot" class="status-dot"></span></div>
     </div>
 
     <!-- Clock & Currency Row -->
@@ -370,14 +361,28 @@
         // other website's certificate.
         function dataUrl() { return 'data.json?t=' + new Date().getTime(); }
 
+        // Ring fills from 20 to 50 degrees; colour changes as it gets hotter
+        function updateGauge(feel) {
+            var fullLen = 377;                       // length of the 270 degree ring
+            var frac = (feel - 20) / 30;
+            if (frac < 0.03) { frac = 0.03; }
+            if (frac > 1) { frac = 1; }
+            var color = '#30d158';                   // green: comfortable
+            if (feel >= 36) { color = '#ff453a'; }       // red: very hot
+            else if (feel >= 32) { color = '#ff9f0a'; }  // orange: hot
+            else if (feel >= 28) { color = '#ffd60a'; }  // yellow: warm
+            var arc = document.getElementById('gauge-arc');
+            arc.setAttribute('stroke-dasharray', (frac * fullLen).toFixed(1) + ' 503');
+            arc.setAttribute('stroke', color);
+            document.getElementById('gauge-num').textContent = feel + '°';
+        }
+
         function applyWeather(data, source) {
             if (!data || !data.current) { return false; }
-            var temp = Math.round(data.current.temperature_2m);
             var apparent = Math.round(data.current.apparent_temperature);
             var wcode = data.current.weather_code;
 
-            document.getElementById('temp-display').innerText = temp + '°C';
-            document.getElementById('feels-like').innerText = 'RealFeel® ' + apparent + '°C';
+            updateGauge(apparent);
             document.getElementById('weather-dot').className = 'status-dot live';
             setDebug('w', 'ok (' + source + ')');
 
