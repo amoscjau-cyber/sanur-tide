@@ -258,11 +258,47 @@
         }
 
         // Tiny status line at the bottom-left to show why a fetch failed
-        var dbg = { w: 'loading', r: 'loading', q: 'loading' };
+        var dbg = { w: 'loading', r: 'loading', q: 'loading', c: 'checking' };
         function setDebug(key, msg) {
             dbg[key] = msg;
             var el = document.getElementById('debug');
-            if (el) { el.innerText = 'Weather: ' + dbg.w + '  |  Rate: ' + dbg.r + '  |  Quakes: ' + dbg.q; }
+            if (el) { el.innerText = 'Weather: ' + dbg.w + '  |  Rate: ' + dbg.r + '  |  Quakes: ' + dbg.q + '  |  Clock: ' + dbg.c; }
+        }
+
+        // ---------- Clock correction ----------
+        // The tablet's own clock can drift. Every time the page loads data.json from
+        // GitHub, it also reads the time GitHub's server says it is, and remembers the
+        // difference. Everything on the page then uses the corrected time.
+        var timeOffsetMs = 0;
+
+        function clockNow() { return new Date().getTime() + timeOffsetMs; }
+        function clockDate() { return new Date(clockNow()); }
+
+        function formatOffset(ms) {
+            var sec = Math.round(Math.abs(ms) / 1000);
+            if (sec < 2) { return 'in sync'; }
+            var m = Math.floor(sec / 60);
+            var out = (ms > 0 ? '+' : '-') + (m > 0 ? m + 'm ' : '') + (sec % 60) + 's';
+            return out + ' fixed';
+        }
+
+        function learnClock(xhr, sentAt, url) {
+            try {
+                if (url.indexOf('data.json') < 0) { return; }    // only trust our own site's reply
+                var hdr = xhr.getResponseHeader('Date');
+                if (!hdr) { return; }
+                var age = parseInt(xhr.getResponseHeader('Age'), 10);
+                if (age > 5) { return; }                         // an old cached copy: its time is stale
+                var serverMs = new Date(hdr).getTime();
+                if (isNaN(serverMs)) { return; }
+                var gotAt = new Date().getTime();                // the tablet's raw clock
+                var trip = gotAt - sentAt;
+                if (trip > 8000) { return; }                     // too slow to be accurate
+                // The header has whole seconds only, so add half a second; the reply was
+                // made about halfway through the trip.
+                timeOffsetMs = Math.round(serverMs + 500 - (sentAt + trip / 2));
+                setDebug('c', formatOffset(timeOffsetMs));
+            } catch (e) {}
         }
 
         function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -283,7 +319,7 @@
 
         function updateAll() {
             try {
-                var now = new Date();
+                var now = clockDate();
                 var hours = now.getHours();
                 var minutes = now.getMinutes();
                 if (minutes < 10) { minutes = '0' + minutes; }
@@ -359,9 +395,11 @@
                 var xhr = new XMLHttpRequest();
                 xhr.open('GET', url, true);
                 xhr.timeout = 15000;
+                var sentAt = new Date().getTime();
                 xhr.onreadystatechange = function() {
                     if (xhr.readyState === 4) {
                         if (xhr.status === 200) {
+                            learnClock(xhr, sentAt, url);
                             var data = null;
                             try {
                                 data = JSON.parse(xhr.responseText);
@@ -647,7 +685,7 @@
         }
 
         function handleQuakes(list) {
-            var now = new Date().getTime();
+            var now = clockNow();
             var cands = [];
             var best = null;
             for (var i = 0; i < list.length; i++) {
@@ -752,7 +790,7 @@
         // #testtsunami to the page address.
         var testMatch = window.location.hash.match(/^#test(quake|tsunami)$/);
         if (testMatch) {
-            var testIso = new Date(new Date().getTime() - 5 * 60000).toISOString();
+            var testIso = new Date(clockNow() - 5 * 60000).toISOString();
             if (testMatch[1] === 'tsunami') {
                 handleQuakes([{ time: testIso, mag: 7.1, depth: 12, lat: -8.4, lon: 121.4,
                                 place: 'Pusat gempa berada di laut 30 km TimurLaut MBAY-NAGEKEO-NTT',
