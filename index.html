@@ -49,6 +49,12 @@
             font-size: 1.3rem;
             color: #ffcccc;
         }
+        .alert-banner.amber {
+            background-color: #4a3000;
+            border-color: #ffb300;
+        }
+        .alert-banner.amber .alert-title { color: #ffc233; }
+        .alert-banner.amber .alert-desc { color: #ffe2a8; }
         .tide-header {
             display: flex;
             align-items: center;
@@ -166,6 +172,15 @@
 <body>
 
     <div>
+        <!-- Earthquake / tsunami banner -->
+        <div id="quake-alert" class="alert-banner">
+            <span class="alert-icon">⚠️</span>
+            <div>
+                <div class="alert-title" id="quake-title">EARTHQUAKE</div>
+                <div class="alert-desc" id="quake-desc"></div>
+            </div>
+        </div>
+
         <!-- Active Weather Warning Banner (Red Box) -->
         <div id="weather-alert" class="alert-banner">
             <span class="alert-icon">⚠️</span>
@@ -203,7 +218,7 @@
     <!-- Clock & Currency Row -->
     <div class="bottom-row">
         <div>
-            <div class="time-display" id="clock">--:--</div>
+            <div class="time-display" id="clock" onclick="ping(1)">--:--</div>
             <div class="date-display" id="date">--</div>
         </div>
         <div class="exchange-box">
@@ -227,16 +242,27 @@
         var TIDE_HIGH_M = 2.0;
         var TIDE_LOW_M = 0.4;
 
+        // Earthquake alert settings
+        // Address of your Google Apps Script relay (ends in /exec)
+        var GOOGLE_RELAY_URL = 'https://script.google.com/macros/s/AKfycbzbRYVeXK15RCCRpp7oCn0q-7Uy4fxZrJTAAakBJkiWwbQs7y4Kdj9HTcDFpGPJUvBk/exec';
+        var HOME_LAT = -8.67;                  // Sanur
+        var HOME_LON = 115.26;
+        var QUAKE_MIN_MAG = 5.0;               // alert for quakes this big or bigger...
+        var QUAKE_RADIUS_KM = 300;             // ...within this distance of Sanur
+        var QUAKE_SHOW_MS = 2 * 60 * 60 * 1000; // keep the banner up for 2 hours
+        var QUAKE_POLL_MS = 60000;             // check every minute
+        var QUAKE_PING_MAX_AGE_MS = 20 * 60 * 1000; // only ping for quakes newer than this
+
         function formatNumberCommas(num) {
             return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
         }
 
         // Tiny status line at the bottom-left to show why a fetch failed
-        var dbg = { w: 'loading', r: 'loading' };
+        var dbg = { w: 'loading', r: 'loading', q: 'loading' };
         function setDebug(key, msg) {
             dbg[key] = msg;
             var el = document.getElementById('debug');
-            if (el) { el.innerText = 'Weather: ' + dbg.w + '  |  Rate: ' + dbg.r; }
+            if (el) { el.innerText = 'Weather: ' + dbg.w + '  |  Rate: ' + dbg.r + '  |  Quakes: ' + dbg.q; }
         }
 
         function pad2(n) { return n < 10 ? '0' + n : '' + n; }
@@ -387,7 +413,9 @@
             setDebug('w', 'ok (' + source + ')');
 
             var alertBox = document.getElementById('weather-alert');
+            var wasOn = (alertBox.className.indexOf('active') >= 0);
             if (wcode >= 95) {
+                if (!wasOn) { ping(3); }
                 document.getElementById('alert-title-text').innerText = 'SEVERE THUNDERSTORM WARNING';
                 document.getElementById('alert-desc-text').innerText = 'Heavy storm activity reported in the Sanur / Denpasar area.';
                 alertBox.className = 'alert-banner active';
@@ -508,9 +536,236 @@
             }, fetchRateDirect);
         }
 
+        // ---------- Ping sound ----------
+        var audioCtx = null;
+
+        function getAudio() {
+            if (audioCtx) { return audioCtx; }
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) { return null; }
+            try { audioCtx = new AC(); } catch (e) { audioCtx = null; }
+            return audioCtx;
+        }
+
+        function beep(ctx, when, freq) {
+            var osc = ctx.createOscillator();
+            var gain = ctx.createGain ? ctx.createGain() : ctx.createGainNode();
+            osc.type = 'sine';
+            osc.frequency.value = freq;
+            gain.gain.setValueAtTime(0.0001, when);
+            gain.gain.exponentialRampToValueAtTime(0.7, when + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.4);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            if (osc.start) { osc.start(when); } else { osc.noteOn(when); }
+            if (osc.stop) { osc.stop(when + 0.45); } else { osc.noteOff(when + 0.45); }
+        }
+
+        // A two-note "ping", repeated a few times. Tap the time on screen to test it.
+        function ping(times) {
+            try {
+                var ctx = getAudio();
+                if (!ctx) { return; }
+                var t0 = ctx.currentTime + 0.05;
+                for (var i = 0; i < times; i++) {
+                    beep(ctx, t0 + i * 0.7, 880);
+                    beep(ctx, t0 + i * 0.7 + 0.2, 1320);
+                }
+            } catch (e) {}
+        }
+
+        // ---------- Earthquake and tsunami alerts ----------
+        // Data: BMKG (Indonesia's weather and earthquake agency), read through your Google relay.
+        // This is a convenience display only. Official alerts: infobmkg app, inatews.bmkg.go.id.
+        var COMPASS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+        var quakeBusy = false;
+        var quakeSeen = {};      // quakes already announced in this session
+
+        function compassName(deg) {
+            return COMPASS[Math.floor((((deg % 360) + 360 + 11.25) % 360) / 22.5)];
+        }
+
+        function toRad(d) { return d * Math.PI / 180; }
+
+        function distKm(lat1, lon1, lat2, lon2) {
+            var dLat = toRad(lat2 - lat1);
+            var dLon = toRad(lon2 - lon1);
+            var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+            return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function bearingDeg(lat1, lon1, lat2, lon2) {
+            var dLon = toRad(lon2 - lon1);
+            var y = Math.sin(dLon) * Math.cos(toRad(lat2));
+            var x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
+                    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
+            return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
+        }
+
+        // BMKG writes "Tidak berpotensi tsunami" (no potential) or "Berpotensi tsunami"
+        function isTsunami(text) {
+            var t = String(text || '').toLowerCase();
+            return /berpotensi\s+tsunami/.test(t) && !/tidak\s+berpotensi/.test(t);
+        }
+
+        function noTsunami(text) {
+            return /tidak\s+berpotensi\s+tsunami/.test(String(text || '').toLowerCase());
+        }
+
+        function timeAgo(ms) {
+            var mins = Math.round(ms / 60000);
+            if (mins < 1) { return 'just now'; }
+            if (mins < 60) { return mins + ' min ago'; }
+            return Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm ago';
+        }
+
+        function hideQuakeBanner() {
+            document.getElementById('quake-alert').className = 'alert-banner';
+        }
+
+        function showQuakeBanner(c) {
+            var q = c.q;
+            var title = (c.tsu ? 'POSSIBLE TSUNAMI · ' : '') + 'EARTHQUAKE M' + q.mag.toFixed(1);
+            var place = String(q.place || '').replace(/^Pusat gempa berada di (laut|darat)\s*/i, '');
+            var bearing = bearingDeg(HOME_LAT, HOME_LON, q.lat, q.lon);
+            var parts = [];
+            if (place) { parts.push(place); }
+            parts.push(Math.round(c.km) + ' km ' + compassName(bearing) + ' of Sanur');
+            if (!isNaN(q.depth)) { parts.push('depth ' + Math.round(q.depth) + ' km'); }
+            parts.push(formatTime12(new Date(c.t)) + ' (' + timeAgo(c.age) + ')');
+            var desc = parts.join(' · ');
+            if (c.tsu) {
+                desc += '. BMKG says this quake may cause a tsunami. Check the infobmkg app or inatews.bmkg.go.id for official instructions.';
+            } else if (noTsunami(q.potential)) {
+                desc += '. No tsunami potential reported.';
+            }
+            document.getElementById('quake-title').innerText = title;
+            document.getElementById('quake-desc').innerText = desc;
+            // red for a possible tsunami, amber for an ordinary earthquake
+            document.getElementById('quake-alert').className = 'alert-banner' + (c.tsu ? '' : ' amber') + ' active';
+        }
+
+        function handleQuakes(list) {
+            var now = new Date().getTime();
+            var cands = [];
+            var best = null;
+            for (var i = 0; i < list.length; i++) {
+                var q = list[i];
+                if (typeof q.mag !== 'number' || isNaN(q.mag) || typeof q.lat !== 'number' || isNaN(q.lat) ||
+                    typeof q.lon !== 'number' || isNaN(q.lon)) { continue; }
+                var t = new Date(q.time).getTime();
+                if (isNaN(t)) { continue; }
+                var age = now - t;
+                if (age > QUAKE_SHOW_MS || age < -600000) { continue; }   // too old, or a clock mix-up
+                var km = distKm(HOME_LAT, HOME_LON, q.lat, q.lon);
+                var tsu = isTsunami(q.potential);
+                if (!tsu && !(q.mag >= QUAKE_MIN_MAG && km <= QUAKE_RADIUS_KM)) { continue; }
+                var c = { q: q, t: t, age: age, km: km, tsu: tsu };
+                cands.push(c);
+                // a possible tsunami outranks everything, then the newest quake
+                if (!best || (c.tsu && !best.tsu) || (c.tsu === best.tsu && c.t > best.t)) { best = c; }
+            }
+
+            if (!best) {
+                hideQuakeBanner();
+                setDebug('q', 'ok, nothing to report');
+                return;
+            }
+            showQuakeBanner(best);
+            setDebug('q', 'ok, showing M' + best.q.mag.toFixed(1));
+
+            // ping once for anything new and recent (not for old quakes seen after a restart)
+            var pings = 0;
+            for (var j = 0; j < cands.length; j++) {
+                var key = cands[j].q.time + '|' + cands[j].q.mag;
+                if (!quakeSeen[key]) {
+                    quakeSeen[key] = true;
+                    if (cands[j].age < QUAKE_PING_MAX_AGE_MS) {
+                        pings = Math.max(pings, cands[j].tsu ? 5 : 3);
+                    }
+                }
+            }
+            if (pings > 0) { ping(pings); }
+        }
+
+        // Loads data with a <script> tag instead of XMLHttpRequest. Works on any
+        // old browser and follows Google's redirects without special permission.
+        var jsonpCount = 0;
+        function jsonpGet(url, callback, onError) {
+            var name = 'jsonp' + (++jsonpCount) + '_' + new Date().getTime();
+            var done = false;
+            var timer = null;
+            var script = document.createElement('script');
+            function finish() {
+                done = true;
+                if (timer) { clearTimeout(timer); }
+                try { delete window[name]; } catch (e) { window[name] = undefined; }
+                if (script.parentNode) { script.parentNode.removeChild(script); }
+            }
+            window[name] = function(data) {
+                if (done) { return; }
+                finish();
+                callback(data);
+            };
+            script.onerror = function() {
+                if (done) { return; }
+                finish();
+                if (onError) { onError('script error'); }
+            };
+            timer = setTimeout(function() {
+                if (done) { return; }
+                finish();
+                if (onError) { onError('timeout'); }
+            }, 20000);
+            script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + name;
+            document.getElementsByTagName('head')[0].appendChild(script);
+        }
+
+        function sourceCodes(sources) {
+            var codes = [];
+            for (var i = 0; sources && i < sources.length; i++) { codes.push(sources[i].httpCode); }
+            return codes.join('/');
+        }
+
+        function fetchQuakes() {
+            if (quakeBusy) { return; }
+            quakeBusy = true;
+            jsonpGet(GOOGLE_RELAY_URL + '?route=quakes', function(d) {
+                quakeBusy = false;
+                if (!d || d.error || !d.quakes) {
+                    setDebug('q', 'failed (' + (d && d.error ? d.error + ' ' + sourceCodes(d.sources) : 'bad data') + ')');
+                    return;
+                }
+                handleQuakes(d.quakes);
+            }, function(err) {
+                quakeBusy = false;
+                setDebug('q', 'failed (' + err + ')');
+            });
+        }
+
         updateAll();
         fetchWeather();
         fetchExchangeRate();
+
+        // Preview the banners without waiting for a real quake: add #testquake or
+        // #testtsunami to the page address.
+        var testMatch = window.location.hash.match(/^#test(quake|tsunami)$/);
+        if (testMatch) {
+            var testIso = new Date(new Date().getTime() - 5 * 60000).toISOString();
+            if (testMatch[1] === 'tsunami') {
+                handleQuakes([{ time: testIso, mag: 7.1, depth: 12, lat: -8.4, lon: 121.4,
+                                place: 'Pusat gempa berada di laut 30 km TimurLaut MBAY-NAGEKEO-NTT',
+                                potential: 'Berpotensi tsunami' }]);
+            } else {
+                handleQuakes([{ time: testIso, mag: 5.6, depth: 35, lat: -9.6, lon: 114.5,
+                                place: 'Pusat gempa berada di laut 120 km BaratDaya Nusa Dua-Bali',
+                                potential: 'Tidak berpotensi tsunami' }]);
+            }
+        } else {
+            fetchQuakes();
+            setInterval(fetchQuakes, QUAKE_POLL_MS);
+        }
 
         setInterval(updateAll, 1000);
         setInterval(fetchWeather, 900000);       // Every 15 minutes
