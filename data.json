@@ -2,7 +2,7 @@
   "weather": {
     "latitude": -8.611599,
     "longitude": 115.249565,
-    "generationtime_ms": 0.13756752014160156,
+    "generationtime_ms": 0.30732154846191406,
     "utc_offset_seconds": 0,
     "timezone": "GMT",
     "timezone_abbreviation": "GMT",
@@ -16,12 +16,12 @@
       "relative_humidity_2m": "%"
     },
     "current": {
-      "time": "2026-12-20T20:00",
+      "time": "2026-12-20T23:30",
       "interval": 900,
-      "temperature_2m": 25.2,
-      "apparent_temperature": 30.6,
-      "weather_code": 55,
-      "relative_humidity_2m": 99
+      "temperature_2m": 26.1,
+      "apparent_temperature": 32.0,
+      "weather_code": 51,
+      "relative_humidity_2m": 97
     }
   },
   "rates": {
