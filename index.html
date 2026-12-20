@@ -93,6 +93,57 @@
             height: 34vh;
             width: 34vh;
         }
+        .gauge-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .hum {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-left: 30px;
+        }
+        .hum-track {
+            position: relative;
+            width: 50px;
+            height: 24vh;
+        }
+        .hum-bar {
+            width: 100%;
+            height: 100%;
+            border-radius: 25px;
+            border: 6px solid #2b2b2b;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+        .hum-seg { flex: 1; }
+        .hum-pointer {
+            display: none;
+            position: absolute;
+            right: -30px;
+            bottom: 0;
+            width: 0;
+            height: 0;
+            margin-bottom: -13px;
+            border-top: 13px solid transparent;
+            border-bottom: 13px solid transparent;
+            border-right: 24px solid #8e8e93;
+        }
+        /* the number is big and white; the word is the same size and grey as "RealFeel" */
+        .hum-val {
+            font-size: 5.4vh;
+            font-weight: 700;
+            color: #ffffff;
+            margin-top: 14px;
+            line-height: 1;
+        }
+        .hum-label {
+            font-size: 2.9vh;
+            color: #999999;
+            margin-top: 6px;
+        }
         .weather-place {
             font-size: 1.3rem;
             color: #777777;
@@ -204,6 +255,7 @@
 
     <!-- RealFeel gauge -->
     <div class="card weather-card">
+        <div class="gauge-row">
         <svg class="gauge" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
             <circle cx="100" cy="100" r="80" fill="none" stroke="#242424" stroke-width="16"
                     stroke-linecap="round" stroke-dasharray="377 503" transform="rotate(135 100 100)"/>
@@ -212,6 +264,22 @@
             <text id="gauge-num" x="100" y="118" text-anchor="middle" font-size="66" font-weight="700" fill="#ffffff">--°</text>
             <text x="100" y="148" text-anchor="middle" font-size="17" fill="#999999">RealFeel</text>
         </svg>
+        <div class="hum">
+            <div class="hum-track">
+                <div class="hum-bar">
+                    <div class="hum-seg" style="background:#0b2f7a"></div>
+                    <div class="hum-seg" style="background:#1b4fb3"></div>
+                    <div class="hum-seg" style="background:#2f78d6"></div>
+                    <div class="hum-seg" style="background:#56a0ea"></div>
+                    <div class="hum-seg" style="background:#8cc4f4"></div>
+                    <div class="hum-seg" style="background:#c6e3fa"></div>
+                </div>
+                <div class="hum-pointer" id="hum-pointer"></div>
+            </div>
+            <div class="hum-val" id="hum-val">--%</div>
+            <div class="hum-label">Humidity</div>
+        </div>
+        </div>
         <div class="weather-place">Sanur, Bali <span id="weather-dot" class="status-dot"></span></div>
     </div>
 
@@ -270,6 +338,9 @@
         // GitHub, it also reads the time GitHub's server says it is, and remembers the
         // difference. Everything on the page then uses the corrected time.
         var timeOffsetMs = 0;
+        // Everything is shown in Bali time (UTC+8, no daylight saving), whatever time
+        // zone the tablet itself is set to.
+        var BALI_OFFSET_MS = 8 * 60 * 60 * 1000;
 
         function clockNow() { return new Date().getTime() + timeOffsetMs; }
         function clockDate() { return new Date(clockNow()); }
@@ -308,8 +379,9 @@
         }
 
         function formatTime12(dateObj) {
-            var h = dateObj.getHours();
-            var m = dateObj.getMinutes();
+            var bali = new Date(dateObj.getTime() + BALI_OFFSET_MS);
+            var h = bali.getUTCHours();
+            var m = bali.getUTCMinutes();
             var ap = h >= 12 ? 'PM' : 'AM';
             h = h % 12;
             if (h === 0) { h = 12; }
@@ -320,8 +392,9 @@
         function updateAll() {
             try {
                 var now = clockDate();
-                var hours = now.getHours();
-                var minutes = now.getMinutes();
+                var bali = new Date(now.getTime() + BALI_OFFSET_MS);   // read with the UTC getters
+                var hours = bali.getUTCHours();
+                var minutes = bali.getUTCMinutes();
                 if (minutes < 10) { minutes = '0' + minutes; }
 
                 var ampm = hours >= 12 ? 'PM' : 'AM';
@@ -333,11 +406,11 @@
                 var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
                 var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-                var dateString = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()];
+                var dateString = days[bali.getUTCDay()] + ', ' + bali.getUTCDate() + ' ' + months[bali.getUTCMonth()];
                 document.getElementById('date').innerText = dateString;
 
                 // Continuous lunar tide cycle anchored to Nov 18, 2026 4:33 PM High Tide
-                var anchorHigh = new Date(2026, 10, 18, 16, 33, 0).getTime();
+                var anchorHigh = Date.UTC(2026, 10, 18, 8, 33, 0);   // 4:33 PM Bali time
                 var nowMs = now.getTime();
                 var halfCycleMs = 22350 * 1000;
 
@@ -441,12 +514,23 @@
             document.getElementById('gauge-num').textContent = feel + '°';
         }
 
+        // Pointer slides up the bar: bottom = dry air (0%), top = very humid (100%)
+        function updateHumidity(h) {
+            if (typeof h !== 'number' || isNaN(h)) { return; }   // older data file without humidity
+            var pct = Math.max(0, Math.min(100, Math.round(h)));
+            var pointer = document.getElementById('hum-pointer');
+            pointer.style.bottom = pct + '%';
+            pointer.style.display = 'block';
+            document.getElementById('hum-val').innerText = pct + '%';
+        }
+
         function applyWeather(data, source) {
             if (!data || !data.current) { return false; }
             var apparent = Math.round(data.current.apparent_temperature);
             var wcode = data.current.weather_code;
 
             updateGauge(apparent);
+            updateHumidity(data.current.relative_humidity_2m);
             document.getElementById('weather-dot').className = 'status-dot live';
             setDebug('w', 'ok (' + source + ')');
 
@@ -464,7 +548,7 @@
         }
 
         function fetchWeatherDirect(relayErr) {
-            var url = PROTO + '//api.open-meteo.com/v1/forecast?latitude=-8.67&longitude=115.26&current=temperature_2m,apparent_temperature,weather_code';
+            var url = PROTO + '//api.open-meteo.com/v1/forecast?latitude=-8.67&longitude=115.26&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m';
             legacyGet(url, function(data) {
                 if (!applyWeather(data, 'direct')) {
                     setDebug('w', 'failed (bad data)');
