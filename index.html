@@ -153,15 +153,21 @@
             display: flex;
             justify-content: space-between;
             align-items: flex-end;
+            margin-bottom: 22px;           /* lifts the row clear of the status line */
         }
-        .time-display {
+        /* the time and the exchange rate use exactly the same big number size */
+        .time-display, .exchange-rate-container {
             font-size: 4.4rem;
             font-weight: 500;
             line-height: 1;
         }
+        @media (orientation: portrait) {
+            .time-display, .exchange-rate-container { font-size: 8.4vw; }
+        }
         .time-ampm {
             font-size: 1.6rem;
             vertical-align: super;
+            line-height: 0;
             margin-left: 4px;
         }
         .date-display {
@@ -172,30 +178,29 @@
         .exchange-box {
             text-align: right;
         }
+        /* sits on the same line as the date, on the other side */
         .exchange-label {
-            font-size: 1.1rem;
+            font-size: 1.5rem;
             color: #777777;
-            margin-bottom: 4px;
+            margin-top: 6px;
             letter-spacing: 1px;
         }
         .exchange-rate-container {
             display: flex;
             align-items: center;
             justify-content: flex-end;
-            font-size: 2.8rem;
-            font-weight: 500;
         }
         .flag-icon {
-            width: 34px;
-            height: 22px;
+            width: 0.62em;
+            height: 0.4em;
             border-radius: 3px;
-            margin-right: 12px;
+            margin-right: 0.2em;
             background: linear-gradient(to bottom, #d00000 50%, #ffffff 50%);
             display: inline-block;
         }
         .rate-trend {
             margin-left: 10px;
-            font-size: 1em;
+            font-size: 0.8em;
         }
         .trend-up {
             color: #28cd41;
@@ -290,12 +295,12 @@
             <div class="date-display" id="date">--</div>
         </div>
         <div class="exchange-box">
-            <div class="exchange-label">IDR <span id="rate-dot" class="status-dot"></span></div>
             <div class="exchange-rate-container">
                 <span class="flag-icon"></span>
                 <span id="exchange-rate">--</span>
                 <span id="rate-trend" class="rate-trend trend-flat">—</span>
             </div>
+            <div class="exchange-label">IDR <span id="rate-dot" class="status-dot"></span></div>
         </div>
     </div>
 
@@ -514,14 +519,20 @@
             document.getElementById('gauge-num').textContent = feel + '°';
         }
 
-        // Pointer slides up the bar: bottom = dry air (0%), top = very humid (100%)
+        // The bar covers 75% humidity (bottom) up to 100% (top). The number always shows
+        // the real humidity; anything under 75% sits the pointer at the bottom.
+        var HUM_MIN = 75;
+        var HUM_MAX = 100;
+
         function updateHumidity(h) {
             if (typeof h !== 'number' || isNaN(h)) { return; }   // older data file without humidity
-            var pct = Math.max(0, Math.min(100, Math.round(h)));
+            var shown = Math.max(0, Math.min(100, Math.round(h)));
+            var pos = (shown - HUM_MIN) / (HUM_MAX - HUM_MIN) * 100;
+            pos = Math.max(0, Math.min(100, pos));
             var pointer = document.getElementById('hum-pointer');
-            pointer.style.bottom = pct + '%';
+            pointer.style.bottom = pos.toFixed(1) + '%';
             pointer.style.display = 'block';
-            document.getElementById('hum-val').innerText = pct + '%';
+            document.getElementById('hum-val').innerText = shown + '%';
         }
 
         function applyWeather(data, source) {
