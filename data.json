@@ -2,7 +2,7 @@
   "weather": {
     "latitude": -8.611599,
     "longitude": 115.249565,
-    "generationtime_ms": 0.16868114471435547,
+    "generationtime_ms": 0.16307830810546875,
     "utc_offset_seconds": 0,
     "timezone": "GMT",
     "timezone_abbreviation": "GMT",
@@ -16,23 +16,20 @@
       "relative_humidity_2m": "%"
     },
     "current": {
-      "time": "2026-12-28T15:45",
+      "time": "2026-12-29T00:30",
       "interval": 900,
-      "temperature_2m": 25.4,
-      "apparent_temperature": 31.4,
-      "weather_code": 51,
-      "relative_humidity_2m": 99
+      "temperature_2m": 27.8,
+      "apparent_temperature": 34.0,
+      "weather_code": 3,
+      "relative_humidity_2m": 87
     }
   },
   "rates": {
     "amount": 1.0,
     "base": "AUD",
-    "start_date": "2026-12-21",
+    "start_date": "2026-12-22",
     "end_date": "2026-12-28",
     "rates": {
-      "2026-12-21": {
-        "IDR": 11915
-      },
       "2026-12-22": {
         "IDR": 11971
       },
