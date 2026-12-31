@@ -66,88 +66,65 @@
             margin-right: 18px;
             font-size: 2.8rem;
         }
-        .tide-height {
-            font-size: 2.2rem;
-            font-weight: 500;
-            margin-bottom: 6px;
-        }
-        .tide-height .tide-arrow {
-            margin-left: 8px;
-        }
-        .tide-height .tide-word {
-            font-size: 1.4rem;
-            margin-left: 4px;
-        }
         .tide-details {
             font-size: 1.4rem;
             color: #999999;
         }
-        .weather-card {
+        /* tide text: the next and last tide times are big and easy to read */
+        .tide-next {
+            font-size: 2.9rem;
+            font-weight: 700;
+            margin-top: 12px;
+        }
+        .tide-last {
+            font-size: 2.3rem;
+            color: #c4c4c4;
+            margin-top: 6px;
+        }
+        @media (orientation: portrait) {
+            .tide-next { font-size: 5.6vw; }
+            .tide-last { font-size: 4.4vw; }
+        }
+        /* the big tide ring */
+        .ring-card {
             display: flex;
             flex-direction: column;
+            align-items: center;
+            padding: 14px 30px;
+        }
+        .tide-ring { height: 38vh; width: 38vh; }
+        .ring-sub {
+            font-size: 2.6vh;
+            color: #bbbbbb;
+            margin-top: 4px;
+        }
+        /* RealFeel as one big number */
+        .feel-card {
+            display: flex;
             align-items: center;
             justify-content: center;
             padding: 14px 30px;
         }
-        .gauge {
-            height: 34vh;
-            width: 34vh;
+        .feel-stat { text-align: center; }
+        .feel-num { font-size: 10vh; font-weight: 700; line-height: 1; }
+        .feel-label { font-size: 2.6vh; color: #999999; margin-top: 6px; }
+        .feel-place { font-size: 2.6vh; color: #777777; margin-left: 80px; }
+        @media (orientation: landscape) {
+            .tide-ring { height: 30vh; width: 30vh; }
+            .feel-num { font-size: 8vh; }
         }
-        .gauge-row {
-            display: flex;
-            align-items: center;
-            justify-content: center;
+        /* while a warning banner is on screen, make room for it */
+        .has-alert .tide-ring { height: 27vh; width: 27vh; }
+        .has-alert .feel-num { font-size: 7vh; }
+        @media (orientation: portrait) and (max-height: 1100px) {
+            .has-alert .tide-ring { height: 20vh; width: 20vh; }
+            .has-alert .feel-num { font-size: 5.5vh; }
+            .has-alert .ring-sub { display: none; }
         }
-        .hum {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            margin-left: 30px;
-        }
-        .hum-track {
-            position: relative;
-            width: 50px;
-            height: 24vh;
-        }
-        .hum-bar {
-            width: 100%;
-            height: 100%;
-            border-radius: 25px;
-            border: 6px solid #2b2b2b;
-            overflow: hidden;
-            display: flex;
-            flex-direction: column;
-        }
-        .hum-seg { flex: 1; }
-        .hum-pointer {
-            display: none;
-            position: absolute;
-            right: -30px;
-            bottom: 0;
-            width: 0;
-            height: 0;
-            margin-bottom: -13px;
-            border-top: 13px solid transparent;
-            border-bottom: 13px solid transparent;
-            border-right: 24px solid #8e8e93;
-        }
-        /* the number is big and white; the word is the same size and grey as "RealFeel" */
-        .hum-val {
-            font-size: 5.4vh;
-            font-weight: 700;
-            color: #ffffff;
-            margin-top: 14px;
-            line-height: 1;
-        }
-        .hum-label {
-            font-size: 2.9vh;
-            color: #999999;
-            margin-top: 6px;
-        }
-        .weather-place {
-            font-size: 1.3rem;
-            color: #777777;
-            margin-top: 2px;
+        @media (orientation: landscape) {
+            .has-alert .tide-ring { height: 17vh; width: 17vh; }
+            .has-alert .feel-num { font-size: 5vh; }
+            .has-alert .ring-sub { display: none; }
         }
         .bottom-row {
             display: flex;
@@ -252,40 +229,32 @@
                 <span class="tide-icon" id="tide-icon">📉</span>
                 <span id="tide-status">Loading Tide...</span>
             </div>
-            <div class="tide-height" id="tide-height">-- m</div>
-            <div class="tide-details" id="tide-desc">Calculating next tide</div>
-            <div class="tide-details" id="tide-last" style="margin-top: 4px;"></div>
+            <div class="tide-next" id="tide-desc">Calculating next tide</div>
+            <div class="tide-last" id="tide-last"></div>
         </div>
     </div>
 
-    <!-- RealFeel gauge -->
-    <div class="card weather-card">
-        <div class="gauge-row">
-        <svg class="gauge" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+    <!-- Tide ring: fills with the tide height as a percentage of the maximum -->
+    <div class="card ring-card">
+        <svg class="tide-ring" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
             <circle cx="100" cy="100" r="80" fill="none" stroke="#242424" stroke-width="16"
                     stroke-linecap="round" stroke-dasharray="377 503" transform="rotate(135 100 100)"/>
-            <circle id="gauge-arc" cx="100" cy="100" r="80" fill="none" stroke="#ff9f0a" stroke-width="16"
+            <circle id="tide-arc" cx="100" cy="100" r="80" fill="none" stroke="#2f8cf0" stroke-width="16"
                     stroke-linecap="round" stroke-dasharray="1 503" transform="rotate(135 100 100)"/>
-            <text id="gauge-num" x="100" y="118" text-anchor="middle" font-size="66" font-weight="700" fill="#ffffff">--°</text>
-            <text x="100" y="148" text-anchor="middle" font-size="17" fill="#999999">RealFeel</text>
+            <text x="100" y="110" text-anchor="middle" font-size="46" font-weight="700" fill="#ffffff"><tspan id="tide-num">--</tspan><tspan font-size="26" font-weight="600" dx="4">m</tspan></text>
+            <text id="tide-dir" x="100" y="146" text-anchor="middle" font-size="22" font-weight="600" fill="#999999"></text>
+            <text id="tide-pct" x="100" y="172" text-anchor="middle" font-size="15" fill="#999999"></text>
         </svg>
-        <div class="hum">
-            <div class="hum-track">
-                <div class="hum-bar">
-                    <div class="hum-seg" style="background:#0b2f7a"></div>
-                    <div class="hum-seg" style="background:#1b4fb3"></div>
-                    <div class="hum-seg" style="background:#2f78d6"></div>
-                    <div class="hum-seg" style="background:#56a0ea"></div>
-                    <div class="hum-seg" style="background:#8cc4f4"></div>
-                    <div class="hum-seg" style="background:#c6e3fa"></div>
-                </div>
-                <div class="hum-pointer" id="hum-pointer"></div>
-            </div>
-            <div class="hum-val" id="hum-val">--%</div>
-            <div class="hum-label">Humidity</div>
+        <div class="ring-sub" id="tide-max">Max tide height</div>
+    </div>
+
+    <!-- RealFeel -->
+    <div class="card feel-card">
+        <div class="feel-stat">
+            <div class="feel-num" id="feel-num">--°</div>
+            <div class="feel-label">RealFeel</div>
         </div>
-        </div>
-        <div class="weather-place">Sanur, Bali <span id="weather-dot" class="status-dot"></span></div>
+        <div class="feel-place">Sanur, Bali <span id="weather-dot" class="status-dot"></span></div>
     </div>
 
     <!-- Clock & Currency Row -->
@@ -322,6 +291,8 @@
         var HOME_LON = 115.26;
         var QUAKE_MIN_MAG = 5.0;               // alert for quakes this big or bigger...
         var QUAKE_RADIUS_KM = 300;             // ...within this distance of Sanur
+        var QUAKE_BIG_MAG = 6.0;               // big quakes are felt much further away,
+        var QUAKE_BIG_RADIUS_KM = 600;         // so they count from this far
         var QUAKE_SHOW_MS = 2 * 60 * 60 * 1000; // keep the banner up for 2 hours
         var QUAKE_POLL_MS = 60000;             // check every minute
         var QUAKE_PING_MAX_AGE_MS = 20 * 60 * 1000; // only ping for quakes newer than this
@@ -442,7 +413,7 @@
                     document.getElementById('tide-status').innerText = tideLabel + ' in ' + tMins + ' mins';
                 }
 
-                document.getElementById('tide-desc').innerText = 'Next ' + tideLabel.toLowerCase() + ' expected at ' + formatTime12(nextEventDate);
+                document.getElementById('tide-desc').innerText = 'Next ' + tideLabel.toLowerCase() + ' at ' + formatTime12(nextEventDate);
 
                 // The tide before this one is the opposite kind, one half-cycle earlier
                 var lastEventDate = new Date(nextEventMs - halfCycleMs);
@@ -455,15 +426,16 @@
                 var phase = (nowMs - anchorHigh) / halfCycleMs;
                 var heightM = midM + ampM * Math.cos(Math.PI * phase);
 
-                // Next event high = tide is rising; next event low = falling
-                var arrow = isNextHigh ? '▲' : '▼';
-                var arrowClass = isNextHigh ? 'trend-up' : 'trend-down';
-                var word = isNextHigh ? 'Rising' : 'Falling';
-
-                document.getElementById('tide-height').innerHTML =
-                    heightM.toFixed(2) + ' m' +
-                    '<span class="tide-arrow ' + arrowClass + '">' + arrow + '</span>' +
-                    '<span class="tide-word ' + arrowClass + '">' + word + '</span>';
+                // The ring fills with the height as a percentage of the maximum
+                var pct = Math.max(0, Math.min(100, Math.round(heightM / TIDE_HIGH_M * 100)));
+                document.getElementById('tide-arc').setAttribute('stroke-dasharray', (pct / 100 * 377).toFixed(1) + ' 503');
+                document.getElementById('tide-num').textContent = heightM.toFixed(2);
+                // The next event being a high tide means the tide is rising
+                var dir = document.getElementById('tide-dir');
+                dir.textContent = isNextHigh ? '▲ Rising' : '▼ Falling';
+                dir.setAttribute('fill', isNextHigh ? '#28cd41' : '#ff453a');
+                document.getElementById('tide-pct').textContent = pct + '% of max';
+                document.getElementById('tide-max').innerText = 'Max tide height ' + TIDE_HIGH_M.toFixed(1) + ' m';
             } catch (e) {}
         }
 
@@ -503,45 +475,12 @@
         // other website's certificate.
         function dataUrl() { return 'data.json?t=' + new Date().getTime(); }
 
-        // Ring fills from 20 to 50 degrees; colour changes as it gets hotter
-        function updateGauge(feel) {
-            var fullLen = 377;                       // length of the 270 degree ring
-            var frac = (feel - 20) / 30;
-            if (frac < 0.03) { frac = 0.03; }
-            if (frac > 1) { frac = 1; }
-            var color = '#30d158';                   // green: comfortable
-            if (feel >= 36) { color = '#ff453a'; }       // red: very hot
-            else if (feel >= 32) { color = '#ff9f0a'; }  // orange: hot
-            else if (feel >= 28) { color = '#ffd60a'; }  // yellow: warm
-            var arc = document.getElementById('gauge-arc');
-            arc.setAttribute('stroke-dasharray', (frac * fullLen).toFixed(1) + ' 503');
-            arc.setAttribute('stroke', color);
-            document.getElementById('gauge-num').textContent = feel + '°';
-        }
-
-        // The bar covers 75% humidity (bottom) up to 100% (top). The number always shows
-        // the real humidity; anything under 75% sits the pointer at the bottom.
-        var HUM_MIN = 75;
-        var HUM_MAX = 100;
-
-        function updateHumidity(h) {
-            if (typeof h !== 'number' || isNaN(h)) { return; }   // older data file without humidity
-            var shown = Math.max(0, Math.min(100, Math.round(h)));
-            var pos = (shown - HUM_MIN) / (HUM_MAX - HUM_MIN) * 100;
-            pos = Math.max(0, Math.min(100, pos));
-            var pointer = document.getElementById('hum-pointer');
-            pointer.style.bottom = pos.toFixed(1) + '%';
-            pointer.style.display = 'block';
-            document.getElementById('hum-val').innerText = shown + '%';
-        }
-
         function applyWeather(data, source) {
             if (!data || !data.current) { return false; }
             var apparent = Math.round(data.current.apparent_temperature);
             var wcode = data.current.weather_code;
 
-            updateGauge(apparent);
-            updateHumidity(data.current.relative_humidity_2m);
+            document.getElementById('feel-num').innerText = apparent + '°';
             document.getElementById('weather-dot').className = 'status-dot live';
             setDebug('w', 'ok (' + source + ')');
 
@@ -555,11 +494,12 @@
             } else {
                 alertBox.className = 'alert-banner';
             }
+            syncAlertLayout();
             return true;
         }
 
         function fetchWeatherDirect(relayErr) {
-            var url = PROTO + '//api.open-meteo.com/v1/forecast?latitude=-8.67&longitude=115.26&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m';
+            var url = PROTO + '//api.open-meteo.com/v1/forecast?latitude=-8.67&longitude=115.26&current=temperature_2m,apparent_temperature,weather_code';
             legacyGet(url, function(data) {
                 if (!applyWeather(data, 'direct')) {
                     setDebug('w', 'failed (bad data)');
@@ -753,8 +693,15 @@
             return Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm ago';
         }
 
+        function syncAlertLayout() {
+            var q = document.getElementById('quake-alert').className.indexOf('active') >= 0;
+            var w = document.getElementById('weather-alert').className.indexOf('active') >= 0;
+            document.body.className = (q || w) ? 'has-alert' : '';
+        }
+
         function hideQuakeBanner() {
             document.getElementById('quake-alert').className = 'alert-banner';
+            syncAlertLayout();
         }
 
         function showQuakeBanner(c) {
@@ -777,6 +724,7 @@
             document.getElementById('quake-desc').innerText = desc;
             // red for a possible tsunami, amber for an ordinary earthquake
             document.getElementById('quake-alert').className = 'alert-banner' + (c.tsu ? '' : ' amber') + ' active';
+            syncAlertLayout();
         }
 
         function handleQuakes(list) {
@@ -793,7 +741,9 @@
                 if (age > QUAKE_SHOW_MS || age < -600000) { continue; }   // too old, or a clock mix-up
                 var km = distKm(HOME_LAT, HOME_LON, q.lat, q.lon);
                 var tsu = isTsunami(q.potential);
-                if (!tsu && !(q.mag >= QUAKE_MIN_MAG && km <= QUAKE_RADIUS_KM)) { continue; }
+                var near = q.mag >= QUAKE_MIN_MAG && km <= QUAKE_RADIUS_KM;
+                var big = q.mag >= QUAKE_BIG_MAG && km <= QUAKE_BIG_RADIUS_KM;
+                if (!tsu && !near && !big) { continue; }
                 var c = { q: q, t: t, age: age, km: km, tsu: tsu };
                 cands.push(c);
                 // a possible tsunami outranks everything, then the newest quake
