@@ -1,45 +1,50 @@
-name: Update dashboard data
-
-on:
-  schedule:
-    - cron: '*/15 * * * *'
-  workflow_dispatch:
-
-permissions:
-  contents: write
-
-jobs:
-  update:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - name: Fetch weather and exchange rates
-        run: |
-          START=$(date -u -d '7 days ago' +%F)
-
-          # Try each source a few times. One failing source should not stop the other.
-          curl -sfL --retry 3 --retry-delay 5 --retry-all-errors --max-time 30 \
-            "https://api.open-meteo.com/v1/forecast?latitude=-8.67&longitude=115.26&current=temperature_2m,apparent_temperature,weather_code" \
-            -o weather.json || echo "WEATHER FETCH FAILED (curl exit $?)"
-          curl -sfL --retry 3 --retry-delay 5 --retry-all-errors --max-time 30 \
-            "https://api.frankfurter.app/${START}..?from=AUD&to=IDR" \
-            -o rates.json || echo "RATES FETCH FAILED (curl exit $?)"
-
-          # If a source failed, keep the last good copy of that part from data.json
-          if [ ! -s weather.json ] && [ -f data.json ]; then jq '.weather' data.json > weather.json; fi
-          if [ ! -s rates.json ] && [ -f data.json ]; then jq '.rates' data.json > rates.json; fi
-
-          if [ -s weather.json ] && [ -s rates.json ]; then
-            jq -n --slurpfile w weather.json --slurpfile r rates.json '{weather: $w[0], rates: $r[0]}' > data.json
-          else
-            echo "No data to save this time"
-          fi
-          rm -f weather.json rates.json
-
-      - name: Commit if changed
-        run: |
-          git config user.name "github-actions"
-          git config user.email "github-actions@users.noreply.github.com"
-          git add data.json
-          git diff --cached --quiet || (git commit -m "Update data" && git push)
+{
+  "weather": {
+    "latitude": -8.611599,
+    "longitude": 115.249565,
+    "generationtime_ms": 0.27108192443847656,
+    "utc_offset_seconds": 0,
+    "timezone": "GMT",
+    "timezone_abbreviation": "GMT",
+    "elevation": 5.0,
+    "current_units": {
+      "time": "iso8601",
+      "interval": "seconds",
+      "temperature_2m": "°C",
+      "apparent_temperature": "°C",
+      "weather_code": "wmo code",
+      "relative_humidity_2m": "%"
+    },
+    "current": {
+      "time": "2026-12-31T19:00",
+      "interval": 900,
+      "temperature_2m": 24.8,
+      "apparent_temperature": 31.0,
+      "weather_code": 82,
+      "relative_humidity_2m": 100
+    }
+  },
+  "rates": {
+    "amount": 1.0,
+    "base": "AUD",
+    "start_date": "2026-12-24",
+    "end_date": "2026-12-31",
+    "rates": {
+      "2026-12-24": {
+        "IDR": 12010
+      },
+      "2026-12-28": {
+        "IDR": 11993
+      },
+      "2026-12-29": {
+        "IDR": 12020
+      },
+      "2026-12-30": {
+        "IDR": 11976
+      },
+      "2026-12-31": {
+        "IDR": 12006
+      }
+    }
+  }
+}
