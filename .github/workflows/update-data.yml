@@ -1,3 +1,4 @@
+
 name: Update dashboard data
 
 on:
@@ -18,23 +19,32 @@ jobs:
         run: |
           START=$(date -u -d '7 days ago' +%F)
 
-          # Try each source a few times. One failing source should not stop the other.
+          # Fetch current weather, rainfall and wind measurements
           curl -sfL --retry 3 --retry-delay 5 --retry-all-errors --max-time 30 \
-            "https://api.open-meteo.com/v1/forecast?latitude=-8.67&longitude=115.26&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m" \
+            "https://api.open-meteo.com/v1/forecast?latitude=-8.67&longitude=115.26&current=temperature_2m,apparent_temperature,weather_code,relative_humidity_2m,precipitation,rain,showers,wind_speed_10m,wind_gusts_10m" \
             -o weather.json || echo "WEATHER FETCH FAILED (curl exit $?)"
+
+          # Fetch AUD to IDR exchange rates
           curl -sfL --retry 3 --retry-delay 5 --retry-all-errors --max-time 30 \
             "https://api.frankfurter.app/${START}..?from=AUD&to=IDR" \
             -o rates.json || echo "RATES FETCH FAILED (curl exit $?)"
 
-          # If a source failed, keep the last good copy of that part from data.json
-          if [ ! -s weather.json ] && [ -f data.json ]; then jq '.weather' data.json > weather.json; fi
-          if [ ! -s rates.json ] && [ -f data.json ]; then jq '.rates' data.json > rates.json; fi
+          # Keep the last good copy if a source fails
+          if [ ! -s weather.json ] && [ -f data.json ]; then
+            jq '.weather' data.json > weather.json
+          fi
+
+          if [ ! -s rates.json ] && [ -f data.json ]; then
+            jq '.rates' data.json > rates.json
+          fi
 
           if [ -s weather.json ] && [ -s rates.json ]; then
-            jq -n --slurpfile w weather.json --slurpfile r rates.json '{weather: $w[0], rates: $r[0]}' > data.json
+            jq -n --slurpfile w weather.json --slurpfile r rates.json \
+              '{weather: $w[0], rates: $r[0]}' > data.json
           else
             echo "No data to save this time"
           fi
+
           rm -f weather.json rates.json
 
       - name: Commit if changed
@@ -42,4 +52,4 @@ jobs:
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add data.json
-          git diff --cached --quiet || (git commit -m "Update data" && git push)
+          git diff --cached --quiet || (git commit -m "Update weather and dashboard data" && git push)
