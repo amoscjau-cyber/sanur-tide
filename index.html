@@ -1,858 +1,159 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Sanur Dashboard</title>
-    <style>
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            background-color: #000000;
-            color: #ffffff;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            padding: 25px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            height: 100vh;
-            overflow: hidden;
-        }
-        .card {
-            background-color: #0d0d0d;
-            border-radius: 20px;
-            padding: 25px 30px;
-            border: 1px solid #1a1a1a;
-        }
-        .alert-banner {
-            display: none;
-            background-color: #5c0606;
-            border: 2px solid #ff3b30;
-            border-radius: 16px;
-            padding: 20px 25px;
-            margin-bottom: 15px;
-        }
-        .alert-banner.active {
-            display: flex;
-            align-items: center;
-        }
-        .alert-icon {
-            font-size: 2.8rem;
-            margin-right: 18px;
-        }
-        .alert-title {
-            font-size: 1.8rem;
-            font-weight: 700;
-            color: #ff5252;
-            margin-bottom: 4px;
-        }
-        .alert-desc {
-            font-size: 1.3rem;
-            color: #ffcccc;
-        }
-        .alert-banner.amber {
-            background-color: #4a3000;
-            border-color: #ffb300;
-        }
-        .alert-banner.amber .alert-title { color: #ffc233; }
-        .alert-banner.amber .alert-desc { color: #ffe2a8; }
-        .tide-header {
-            display: flex;
-            align-items: center;
-            font-size: 3.2rem;
-            font-weight: 600;
-            margin-bottom: 6px;
-        }
-        .tide-icon {
-            margin-right: 18px;
-            font-size: 2.8rem;
-        }
-        .tide-details {
-            font-size: 1.4rem;
-            color: #999999;
-        }
-        /* tide text: the next and last tide times are big and easy to read */
-        .tide-next {
-            font-size: 2.9rem;
-            font-weight: 700;
-            margin-top: 12px;
-        }
-        .tide-last {
-            font-size: 2.3rem;
-            color: #c4c4c4;
-            margin-top: 6px;
-        }
-        @media (orientation: portrait) {
-            .tide-next { font-size: 5.6vw; }
-            .tide-last { font-size: 4.4vw; }
-        }
-        /* the big tide ring */
-        .ring-card {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            padding: 14px 30px;
-        }
-        .tide-ring { height: 38vh; width: 38vh; }
-        .ring-sub {
-            font-size: 2.6vh;
-            color: #bbbbbb;
-            margin-top: 4px;
-        }
-        /* RealFeel as one big number */
-        .feel-card {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            padding: 14px 30px;
-        }
-        .feel-stat { text-align: center; }
-        .feel-num { font-size: 10vh; font-weight: 700; line-height: 1; }
-        .feel-label { font-size: 2.6vh; color: #999999; margin-top: 6px; }
-        .feel-place { font-size: 2.6vh; color: #777777; margin-left: 80px; }
-        @media (orientation: landscape) {
-            .tide-ring { height: 30vh; width: 30vh; }
-            .feel-num { font-size: 8vh; }
-        }
-        /* while a warning banner is on screen, make room for it */
-        .has-alert .tide-ring { height: 27vh; width: 27vh; }
-        .has-alert .feel-num { font-size: 7vh; }
-        @media (orientation: portrait) and (max-height: 1100px) {
-            .has-alert .tide-ring { height: 20vh; width: 20vh; }
-            .has-alert .feel-num { font-size: 5.5vh; }
-            .has-alert .ring-sub { display: none; }
-        }
-        @media (orientation: landscape) {
-            .has-alert .tide-ring { height: 17vh; width: 17vh; }
-            .has-alert .feel-num { font-size: 5vh; }
-            .has-alert .ring-sub { display: none; }
-        }
-        .bottom-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            margin-bottom: 22px;           /* lifts the row clear of the status line */
-        }
-        /* the time and the exchange rate use exactly the same big number size */
-        .time-display, .exchange-rate-container {
-            font-size: 4.4rem;
-            font-weight: 500;
-            line-height: 1;
-        }
-        @media (orientation: portrait) {
-            .time-display, .exchange-rate-container { font-size: 8.4vw; }
-        }
-        .time-ampm {
-            font-size: 1.6rem;
-            vertical-align: super;
-            line-height: 0;
-            margin-left: 4px;
-        }
-        .date-display {
-            font-size: 1.5rem;
-            color: #888888;
-            margin-top: 6px;
-        }
-        .exchange-box {
-            text-align: right;
-        }
-        /* sits on the same line as the date, on the other side */
-        .exchange-label {
-            font-size: 1.5rem;
-            color: #777777;
-            margin-top: 6px;
-            letter-spacing: 1px;
-        }
-        .exchange-rate-container {
-            display: flex;
-            align-items: center;
-            justify-content: flex-end;
-        }
-        .flag-icon {
-            width: 0.62em;
-            height: 0.4em;
-            border-radius: 3px;
-            margin-right: 0.2em;
-            background: linear-gradient(to bottom, #d00000 50%, #ffffff 50%);
-            display: inline-block;
-        }
-        .rate-trend {
-            margin-left: 10px;
-            font-size: 0.8em;
-        }
-        .trend-up {
-            color: #28cd41;
-        }
-        .trend-down {
-            color: #ff453a;
-        }
-        .trend-flat {
-            color: #777777;
-        }
-        .status-dot {
-            display: inline-block;
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background-color: #333333;
-            margin-left: 6px;
-            vertical-align: middle;
-        }
-        .status-dot.live {
-            background-color: #28cd41;
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sanur Dashboard</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{color-scheme:dark}
+body{background:#05080e;color:#fff;font-family:Arial,Helvetica,sans-serif;min-height:100vh;padding:16px 18px 24px;display:flex;flex-direction:column;gap:13px;overflow-x:hidden}
+.topline,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:1.35rem;font-weight:750;letter-spacing:2px}
+.live{font-size:.68rem;color:#36d987;border:1px solid #236b4b;border-radius:20px;padding:5px 10px;letter-spacing:1px}
+.card{background:#0d1420;border:1px solid #1c293a;border-radius:18px;padding:16px}
+.alert{display:none;border:2px solid;border-radius:15px;padding:14px;gap:12px;align-items:center}
+.alert.active{display:flex}
+.alert.amber{background:#493000;border-color:#ffb52e}
+.alert.red{background:#520b12;border-color:#ff453a}
+.alert-icon{font-size:2rem}
+.alert-title{font-size:1.05rem;font-weight:800;margin-bottom:5px}
+.alert-desc{font-size:.88rem;line-height:1.35}
+.amber .alert-title{color:#ffc247}.red .alert-title{color:#ff625b}
+.temp-card{display:flex;flex-direction:column;align-items:center;padding:10px 12px 14px}
+.temp-ring{width:min(48vw,190px);height:auto;display:block}
+.temp-caption{color:#9aa9bd;font-size:.75rem;letter-spacing:1.4px;margin-top:0}
+.tide-card{padding:16px}
+.section-label{font-size:.72rem;color:#91a0b5;letter-spacing:1.5px;font-weight:700;margin-bottom:10px}
+.tide-main{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+.tide-direction{font-size:1.65rem;font-weight:750}
+.tide-percent{font-size:1.7rem;font-weight:750}
+.rising{color:#36d987}.falling{color:#ff625b}
+.tide-times{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tide-time{background:#111d2c;border-radius:12px;padding:11px}
+.tide-time small{display:block;color:#91a0b5;font-size:.65rem;letter-spacing:.7px;margin-bottom:5px}
+.tide-time strong{font-size:1.05rem}
+.bottom-card{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.bottom-label{font-size:.68rem;color:#91a0b5;letter-spacing:1px;margin-bottom:7px}
+.clock{font-size:clamp(1.8rem,8vw,2.7rem);font-weight:650;white-space:nowrap}
+.date{font-size:.8rem;color:#91a0b5;margin-top:5px}
+.rate{font-size:clamp(1.55rem,7vw,2.4rem);font-weight:650;white-space:nowrap}
+.rate-arrow{font-size:1.15rem;margin-left:5px}
+.up{color:#36d987}.down{color:#ff625b}.flat{color:#8997aa}
+.status{font-size:.68rem;color:#8997aa;line-height:1.5;padding:2px 3px;word-break:break-word}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#333;margin-left:5px;vertical-align:middle}
+.dot.live{background:#36d987}
+@media(min-width:600px){body{max-width:520px;margin:0 auto;padding-top:22px}.temp-ring{width:190px}}
+</style>
 </head>
 <body>
-
-    <div>
-        <!-- Earthquake / tsunami banner -->
-        <div id="quake-alert" class="alert-banner">
-            <span class="alert-icon">⚠️</span>
-            <div>
-                <div class="alert-title" id="quake-title">EARTHQUAKE</div>
-                <div class="alert-desc" id="quake-desc"></div>
-            </div>
-        </div>
-
-        <!-- Active Weather Warning Banner (Red Box) -->
-        <div id="weather-alert" class="alert-banner">
-            <span class="alert-icon">⚠️</span>
-            <div>
-                <div class="alert-title" id="alert-title-text">SEVERE WEATHER WARNING</div>
-                <div class="alert-desc" id="alert-desc-text">High wind and rough seas advisory active for coastal Bali.</div>
-            </div>
-        </div>
-
-        <!-- Tide Info Box -->
-        <div class="card tide-card">
-            <div class="tide-header">
-                <span class="tide-icon" id="tide-icon">📉</span>
-                <span id="tide-status">Loading Tide...</span>
-            </div>
-            <div class="tide-next" id="tide-desc">Calculating next tide</div>
-            <div class="tide-last" id="tide-last"></div>
-        </div>
-    </div>
-
-    <!-- Tide ring: fills with the tide height as a percentage of the maximum -->
-    <div class="card ring-card">
-        <svg class="tide-ring" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-            <circle cx="100" cy="100" r="80" fill="none" stroke="#242424" stroke-width="16"
-                    stroke-linecap="round" stroke-dasharray="377 503" transform="rotate(135 100 100)"/>
-            <circle id="tide-arc" cx="100" cy="100" r="80" fill="none" stroke="#2f8cf0" stroke-width="16"
-                    stroke-linecap="round" stroke-dasharray="1 503" transform="rotate(135 100 100)"/>
-            <text x="100" y="110" text-anchor="middle" font-size="46" font-weight="700" fill="#ffffff"><tspan id="tide-num">--</tspan><tspan font-size="26" font-weight="600" dx="4">m</tspan></text>
-            <text id="tide-dir" x="100" y="146" text-anchor="middle" font-size="22" font-weight="600" fill="#999999"></text>
-            <text id="tide-pct" x="100" y="172" text-anchor="middle" font-size="15" fill="#999999"></text>
-        </svg>
-        <div class="ring-sub" id="tide-max">Max tide height</div>
-    </div>
-
-    <!-- RealFeel -->
-    <div class="card feel-card">
-        <div class="feel-stat">
-            <div class="feel-num" id="feel-num">--°</div>
-            <div class="feel-label">RealFeel</div>
-        </div>
-        <div class="feel-place">Sanur, Bali <span id="weather-dot" class="status-dot"></span></div>
-    </div>
-
-    <!-- Clock & Currency Row -->
-    <div class="bottom-row">
-        <div>
-            <div class="time-display" id="clock" onclick="ping(1)">--:--</div>
-            <div class="date-display" id="date">--</div>
-        </div>
-        <div class="exchange-box">
-            <div class="exchange-rate-container">
-                <span class="flag-icon"></span>
-                <span id="exchange-rate">--</span>
-                <span id="rate-trend" class="rate-trend trend-flat">—</span>
-            </div>
-            <div class="exchange-label">IDR <span id="rate-dot" class="status-dot"></span></div>
-        </div>
-    </div>
-
-    <div id="debug" style="position:fixed; left:12px; bottom:3px; font-size:16px; color:#888888;"></div>
-
-    <script>
-        // Use https when the page is hosted on https (e.g. GitHub Pages),
-        // otherwise http. Avoids "mixed content" blocking.
-        var PROTO = (window.location.protocol === 'https:') ? 'https:' : 'http:';
-
-        // Approximate tide heights for Sanur (metres). Adjust to taste.
-        var TIDE_HIGH_M = 2.0;
-        var TIDE_LOW_M = 0.4;
-
-        // Earthquake alert settings
-        // Address of your Google Apps Script relay (ends in /exec)
-        var GOOGLE_RELAY_URL = 'https://script.google.com/macros/s/AKfycbzbRYVeXK15RCCRpp7oCn0q-7Uy4fxZrJTAAakBJkiQwbQs7y4Kdj9HTcDFpGPJUvBk/exec';
-        var HOME_LAT = -8.67;                  // Sanur
-        var HOME_LON = 115.26;
-        var QUAKE_MIN_MAG = 5.0;               // alert for quakes this big or bigger...
-        var QUAKE_RADIUS_KM = 300;             // ...within this distance of Sanur
-        var QUAKE_BIG_MAG = 6.0;               // big quakes are felt much further away,
-        var QUAKE_BIG_RADIUS_KM = 600;         // so they count from this far
-        var QUAKE_SHOW_MS = 2 * 60 * 60 * 1000; // keep the banner up for 2 hours
-        var QUAKE_POLL_MS = 60000;             // check every minute
-        var QUAKE_PING_MAX_AGE_MS = 20 * 60 * 1000; // only ping for quakes newer than this
-
-        function formatNumberCommas(num) {
-            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-        }
-
-        // Tiny status line at the bottom-left to show why a fetch failed
-        var dbg = { w: 'loading', r: 'loading', q: 'loading', c: 'checking' };
-        function setDebug(key, msg) {
-            dbg[key] = msg;
-            var el = document.getElementById('debug');
-            if (el) { el.innerText = 'Weather: ' + dbg.w + '  |  Rate: ' + dbg.r + '  |  Quakes: ' + dbg.q + '  |  Clock: ' + dbg.c; }
-        }
-
-        // ---------- Clock correction ----------
-        // The tablet's own clock can drift. Every time the page loads data.json from
-        // GitHub, it also reads the time GitHub's server says it is, and remembers the
-        // difference. Everything on the page then uses the corrected time.
-        var timeOffsetMs = 0;
-        // Everything is shown in Bali time (UTC+8, no daylight saving), whatever time
-        // zone the tablet itself is set to.
-        var BALI_OFFSET_MS = 8 * 60 * 60 * 1000;
-
-        function clockNow() { return new Date().getTime() + timeOffsetMs; }
-        function clockDate() { return new Date(clockNow()); }
-
-        function formatOffset(ms) {
-            var sec = Math.round(Math.abs(ms) / 1000);
-            if (sec < 2) { return 'in sync'; }
-            var m = Math.floor(sec / 60);
-            var out = (ms > 0 ? '+' : '-') + (m > 0 ? m + 'm ' : '') + (sec % 60) + 's';
-            return out + ' fixed';
-        }
-
-        function learnClock(xhr, sentAt, url) {
-            try {
-                if (url.indexOf('data.json') < 0) { return; }    // only trust our own site's reply
-                var hdr = xhr.getResponseHeader('Date');
-                if (!hdr) { return; }
-                var age = parseInt(xhr.getResponseHeader('Age'), 10);
-                if (age > 5) { return; }                         // an old cached copy: its time is stale
-                var serverMs = new Date(hdr).getTime();
-                if (isNaN(serverMs)) { return; }
-                var gotAt = new Date().getTime();                // the tablet's raw clock
-                var trip = gotAt - sentAt;
-                if (trip > 8000) { return; }                     // too slow to be accurate
-                // The header has whole seconds only, so add half a second; the reply was
-                // made about halfway through the trip.
-                timeOffsetMs = Math.round(serverMs + 500 - (sentAt + trip / 2));
-                setDebug('c', formatOffset(timeOffsetMs));
-            } catch (e) {}
-        }
-
-        function pad2(n) { return n < 10 ? '0' + n : '' + n; }
-
-        function ymd(d) {
-            return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
-        }
-
-        function formatTime12(dateObj) {
-            var bali = new Date(dateObj.getTime() + BALI_OFFSET_MS);
-            var h = bali.getUTCHours();
-            var m = bali.getUTCMinutes();
-            var ap = h >= 12 ? 'PM' : 'AM';
-            h = h % 12;
-            if (h === 0) { h = 12; }
-            if (m < 10) { m = '0' + m; }
-            return h + ':' + m + ' ' + ap;
-        }
-
-        function updateAll() {
-            try {
-                var now = clockDate();
-                var bali = new Date(now.getTime() + BALI_OFFSET_MS);   // read with the UTC getters
-                var hours = bali.getUTCHours();
-                var minutes = bali.getUTCMinutes();
-                if (minutes < 10) { minutes = '0' + minutes; }
-
-                var ampm = hours >= 12 ? 'PM' : 'AM';
-                hours = hours % 12;
-                if (hours === 0) { hours = 12; }
-
-                document.getElementById('clock').innerHTML = hours + ':' + minutes + '<span class="time-ampm">' + ampm + '</span>';
-
-                var days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-                var months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-
-                var dateString = days[bali.getUTCDay()] + ', ' + bali.getUTCDate() + ' ' + months[bali.getUTCMonth()];
-                document.getElementById('date').innerText = dateString;
-
-                // Continuous lunar tide cycle anchored to Nov 18, 2026 4:33 PM High Tide
-                var anchorHigh = Date.UTC(2026, 10, 18, 8, 33, 0);   // 4:33 PM Bali time
-                var nowMs = now.getTime();
-                var halfCycleMs = 22350 * 1000;
-
-                var elapsed = nowMs - anchorHigh;
-                var cyclesPassed = Math.floor(elapsed / halfCycleMs);
-                var nextEventMs = anchorHigh + ((cyclesPassed + 1) * halfCycleMs);
-                var nextEventDate = new Date(nextEventMs);
-
-                var isNextHigh = ((cyclesPassed + 1) % 2 === 0);
-                var tideLabel = isNextHigh ? 'High Tide' : 'Low Tide';
-                var tideIcon = isNextHigh ? '📈' : '📉';
-
-                var diffSec = Math.floor((nextEventMs - nowMs) / 1000);
-                if (diffSec < 0) { diffSec = 0; }
-
-                var tHours = Math.floor(diffSec / 3600);
-                var tMins = Math.floor((diffSec % 3600) / 60);
-
-                document.getElementById('tide-icon').innerText = tideIcon;
-                if (tHours > 0) {
-                    var minStr = tMins < 10 ? '0' + tMins : tMins;
-                    document.getElementById('tide-status').innerText = tideLabel + ' in ' + tHours + 'h ' + minStr + 'm';
-                } else {
-                    document.getElementById('tide-status').innerText = tideLabel + ' in ' + tMins + ' mins';
-                }
-
-                document.getElementById('tide-desc').innerText = 'Next ' + tideLabel.toLowerCase() + ' at ' + formatTime12(nextEventDate);
-
-                // The tide before this one is the opposite kind, one half-cycle earlier
-                var lastEventDate = new Date(nextEventMs - halfCycleMs);
-                var lastLabel = isNextHigh ? 'low tide' : 'high tide';
-                document.getElementById('tide-last').innerText = 'Last ' + lastLabel + ' at ' + formatTime12(lastEventDate);
-
-                // Estimated tide height (smooth cosine between low and high)
-                var midM = (TIDE_HIGH_M + TIDE_LOW_M) / 2;
-                var ampM = (TIDE_HIGH_M - TIDE_LOW_M) / 2;
-                var phase = (nowMs - anchorHigh) / halfCycleMs;
-                var heightM = midM + ampM * Math.cos(Math.PI * phase);
-
-                // The ring fills with the height as a percentage of the maximum
-                var pct = Math.max(0, Math.min(100, Math.round(heightM / TIDE_HIGH_M * 100)));
-                document.getElementById('tide-arc').setAttribute('stroke-dasharray', (pct / 100 * 377).toFixed(1) + ' 503');
-                document.getElementById('tide-num').textContent = heightM.toFixed(2);
-                // The next event being a high tide means the tide is rising
-                var dir = document.getElementById('tide-dir');
-                dir.textContent = isNextHigh ? '▲ Rising' : '▼ Falling';
-                dir.setAttribute('fill', isNextHigh ? '#28cd41' : '#ff453a');
-                document.getElementById('tide-pct').textContent = pct + '% of max';
-                document.getElementById('tide-max').innerText = 'Max tide height ' + TIDE_HIGH_M.toFixed(1) + ' m';
-            } catch (e) {}
-        }
-
-        // Legacy XMLHttpRequest helper for Android 4.4 compatibility
-        function legacyGet(url, callback, onError) {
-            try {
-                var xhr = new XMLHttpRequest();
-                xhr.open('GET', url, true);
-                xhr.timeout = 15000;
-                var sentAt = new Date().getTime();
-                xhr.onreadystatechange = function() {
-                    if (xhr.readyState === 4) {
-                        if (xhr.status === 200) {
-                            learnClock(xhr, sentAt, url);
-                            var data = null;
-                            try {
-                                data = JSON.parse(xhr.responseText);
-                            } catch (parseErr) {
-                                if (onError) onError('bad data');
-                                return;
-                            }
-                            callback(data);
-                        } else {
-                            // status 0 = network/SSL/blocked, otherwise HTTP code
-                            if (onError) onError(xhr.status);
-                        }
-                    }
-                };
-                xhr.send();
-            } catch (reqErr) {
-                if (onError) onError('exception');
-            }
-        }
-
-        // data.json is refreshed every ~15 min by a GitHub Action and served from
-        // the same site as this page, so old tablets don't need to trust any
-        // other website's certificate.
-        function dataUrl() { return 'data.json?t=' + new Date().getTime(); }
-
-        function applyWeather(data, source) {
-            if (!data || !data.current) { return false; }
-            var apparent = Math.round(data.current.apparent_temperature);
-            var wcode = data.current.weather_code;
-
-            document.getElementById('feel-num').innerText = apparent + '°';
-            document.getElementById('weather-dot').className = 'status-dot live';
-            setDebug('w', 'ok (' + source + ')');
-
-            var alertBox = document.getElementById('weather-alert');
-            var wasOn = (alertBox.className.indexOf('active') >= 0);
-            if (wcode >= 95) {
-                if (!wasOn) { ping(3); }
-                document.getElementById('alert-title-text').innerText = 'SEVERE THUNDERSTORM WARNING';
-                document.getElementById('alert-desc-text').innerText = 'Heavy storm activity reported in the Sanur / Denpasar area.';
-                alertBox.className = 'alert-banner active';
-            } else {
-                alertBox.className = 'alert-banner';
-            }
-            syncAlertLayout();
-            return true;
-        }
-
-        function fetchWeatherDirect(relayErr) {
-            var url = PROTO + '//api.open-meteo.com/v1/forecast?latitude=-8.67&longitude=115.26&current=temperature_2m,apparent_temperature,weather_code';
-            legacyGet(url, function(data) {
-                if (!applyWeather(data, 'direct')) {
-                    setDebug('w', 'failed (bad data)');
-                    setTimeout(fetchWeather, 60000);
-                }
-            }, function(err) {
-                document.getElementById('weather-dot').className = 'status-dot';
-                setDebug('w', 'failed (relay ' + relayErr + ', direct ' + err + ')');
-                setTimeout(fetchWeather, 60000); // retry in 1 minute
-            });
-        }
-
-        function fetchWeather() {
-            legacyGet(dataUrl(), function(d) {
-                if (!applyWeather(d && d.weather, 'relay')) { fetchWeatherDirect('no weather'); }
-            }, fetchWeatherDirect);
-        }
-
-        // ---------- Exchange rate ----------
-        // Arrow compares the latest rate with the previous different rate,
-        // so it stays red/green instead of resetting to grey on the next poll.
-
-        function showRate(rate, prev) {
-            rate = Math.round(rate);
-            document.getElementById('exchange-rate').innerText = formatNumberCommas(rate);
-            document.getElementById('rate-dot').className = 'status-dot live';
-            setDebug('r', 'ok');
-
-            var trendEl = document.getElementById('rate-trend');
-            if (prev === null || prev === undefined || isNaN(prev) || Math.round(prev) === rate) {
-                trendEl.innerText = '—';
-                trendEl.className = 'rate-trend trend-flat';
-            } else if (rate > Math.round(prev)) {
-                trendEl.innerText = '▲';
-                trendEl.className = 'rate-trend trend-up';
-            } else {
-                trendEl.innerText = '▼';
-                trendEl.className = 'rate-trend trend-down';
-            }
-        }
-
-        // Backup source only returns one rate, so remember the last different value
-        function backupPrev(rate) {
-            var prev = null;
-            try {
-                var cur = parseFloat(localStorage.getItem('idrCur'));
-                var stored = parseFloat(localStorage.getItem('idrPrev'));
-                if (!isNaN(cur) && Math.round(cur) !== Math.round(rate)) {
-                    prev = cur;
-                    localStorage.setItem('idrPrev', cur);
-                } else if (!isNaN(stored)) {
-                    prev = stored;
-                }
-                localStorage.setItem('idrCur', rate);
-            } catch (e) {}
-            return prev;
-        }
-
-        var primaryErr = '';
-        function backupFetch(err) {
-            if (err !== undefined) { primaryErr = err; }
-            legacyGet(PROTO + '//open.er-api.com/v6/latest/AUD', function(data) {
-                if (data && data.rates && data.rates.IDR) {
-                    showRate(data.rates.IDR, backupPrev(data.rates.IDR));
-                } else {
-                    document.getElementById('rate-dot').className = 'status-dot';
-                    setTimeout(fetchExchangeRate, 60000);
-                }
-            }, function(err) {
-                // Both sources failed: grey dot, retry in 1 minute
-                setDebug('r', 'failed (' + primaryErr + '/' + err + ')');
-                document.getElementById('rate-dot').className = 'status-dot';
-                setTimeout(fetchExchangeRate, 60000);
-            });
-        }
-
-        // Takes Frankfurter's date-range response: latest vs previous business day
-        function applyRatesRange(data) {
-            if (data && data.rates) {
-                var keys = Object.keys(data.rates).sort();
-                if (keys.length > 0) {
-                    var latest = data.rates[keys[keys.length - 1]].IDR;
-                    var prev = keys.length > 1 ? data.rates[keys[keys.length - 2]].IDR : null;
-                    if (latest) {
-                        showRate(latest, prev);
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
-
-        function fetchRateDirect(relayErr) {
-            // Frankfurter (ECB): last 7 days = latest AND previous business day
-            var start = new Date();
-            start.setDate(start.getDate() - 7);
-            var primaryUrl = PROTO + '//api.frankfurter.app/' + ymd(start) + '..?from=AUD&to=IDR';
-
-            legacyGet(primaryUrl, function(data) {
-                if (!applyRatesRange(data)) { backupFetch(); }
-            }, backupFetch);
-        }
-
-        function fetchExchangeRate() {
-            legacyGet(dataUrl(), function(d) {
-                if (!applyRatesRange(d && d.rates)) { fetchRateDirect('no rates'); }
-            }, fetchRateDirect);
-        }
-
-        // ---------- Ping sound ----------
-        var audioCtx = null;
-
-        function getAudio() {
-            if (audioCtx) { return audioCtx; }
-            var AC = window.AudioContext || window.webkitAudioContext;
-            if (!AC) { return null; }
-            try { audioCtx = new AC(); } catch (e) { audioCtx = null; }
-            return audioCtx;
-        }
-
-        function beep(ctx, when, freq) {
-            var osc = ctx.createOscillator();
-            var gain = ctx.createGain ? ctx.createGain() : ctx.createGainNode();
-            osc.type = 'sine';
-            osc.frequency.value = freq;
-            gain.gain.setValueAtTime(0.0001, when);
-            gain.gain.exponentialRampToValueAtTime(0.7, when + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.0001, when + 0.4);
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            if (osc.start) { osc.start(when); } else { osc.noteOn(when); }
-            if (osc.stop) { osc.stop(when + 0.45); } else { osc.noteOff(when + 0.45); }
-        }
-
-        // A two-note "ping", repeated a few times. Tap the time on screen to test it.
-        function ping(times) {
-            try {
-                var ctx = getAudio();
-                if (!ctx) { return; }
-                var t0 = ctx.currentTime + 0.05;
-                for (var i = 0; i < times; i++) {
-                    beep(ctx, t0 + i * 0.7, 880);
-                    beep(ctx, t0 + i * 0.7 + 0.2, 1320);
-                }
-            } catch (e) {}
-        }
-
-        // ---------- Earthquake and tsunami alerts ----------
-        // Data: BMKG (Indonesia's weather and earthquake agency), read through your Google relay.
-        // This is a convenience display only. Official alerts: infobmkg app, inatews.bmkg.go.id.
-        var COMPASS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
-        var quakeBusy = false;
-        var quakeSeen = {};      // quakes already announced in this session
-
-        function compassName(deg) {
-            return COMPASS[Math.floor((((deg % 360) + 360 + 11.25) % 360) / 22.5)];
-        }
-
-        function toRad(d) { return d * Math.PI / 180; }
-
-        function distKm(lat1, lon1, lat2, lon2) {
-            var dLat = toRad(lat2 - lat1);
-            var dLon = toRad(lon2 - lon1);
-            var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
-            return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        }
-
-        function bearingDeg(lat1, lon1, lat2, lon2) {
-            var dLon = toRad(lon2 - lon1);
-            var y = Math.sin(dLon) * Math.cos(toRad(lat2));
-            var x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
-                    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLon);
-            return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-        }
-
-        // BMKG writes "Tidak berpotensi tsunami" (no potential) or "Berpotensi tsunami"
-        function isTsunami(text) {
-            var t = String(text || '').toLowerCase();
-            return /berpotensi\s+tsunami/.test(t) && !/tidak\s+berpotensi/.test(t);
-        }
-
-        function noTsunami(text) {
-            return /tidak\s+berpotensi\s+tsunami/.test(String(text || '').toLowerCase());
-        }
-
-        function timeAgo(ms) {
-            var mins = Math.round(ms / 60000);
-            if (mins < 1) { return 'just now'; }
-            if (mins < 60) { return mins + ' min ago'; }
-            return Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm ago';
-        }
-
-        function syncAlertLayout() {
-            var q = document.getElementById('quake-alert').className.indexOf('active') >= 0;
-            var w = document.getElementById('weather-alert').className.indexOf('active') >= 0;
-            document.body.className = (q || w) ? 'has-alert' : '';
-        }
-
-        function hideQuakeBanner() {
-            document.getElementById('quake-alert').className = 'alert-banner';
-            syncAlertLayout();
-        }
-
-        function showQuakeBanner(c) {
-            var q = c.q;
-            var title = (c.tsu ? 'POSSIBLE TSUNAMI · ' : '') + 'EARTHQUAKE M' + q.mag.toFixed(1);
-            var place = String(q.place || '').replace(/^Pusat gempa berada di (laut|darat)\s*/i, '');
-            var bearing = bearingDeg(HOME_LAT, HOME_LON, q.lat, q.lon);
-            var parts = [];
-            if (place) { parts.push(place); }
-            parts.push(Math.round(c.km) + ' km ' + compassName(bearing) + ' of Sanur');
-            if (!isNaN(q.depth)) { parts.push('depth ' + Math.round(q.depth) + ' km'); }
-            parts.push(formatTime12(new Date(c.t)) + ' (' + timeAgo(c.age) + ')');
-            var desc = parts.join(' · ');
-            if (c.tsu) {
-                desc += '. BMKG says this quake may cause a tsunami. Check the infobmkg app or inatews.bmkg.go.id for official instructions.';
-            } else if (noTsunami(q.potential)) {
-                desc += '. No tsunami potential reported.';
-            }
-            document.getElementById('quake-title').innerText = title;
-            document.getElementById('quake-desc').innerText = desc;
-            // red for a possible tsunami, amber for an ordinary earthquake
-            document.getElementById('quake-alert').className = 'alert-banner' + (c.tsu ? '' : ' amber') + ' active';
-            syncAlertLayout();
-        }
-
-        function handleQuakes(list) {
-            var now = clockNow();
-            var cands = [];
-            var best = null;
-            for (var i = 0; i < list.length; i++) {
-                var q = list[i];
-                if (typeof q.mag !== 'number' || isNaN(q.mag) || typeof q.lat !== 'number' || isNaN(q.lat) ||
-                    typeof q.lon !== 'number' || isNaN(q.lon)) { continue; }
-                var t = new Date(q.time).getTime();
-                if (isNaN(t)) { continue; }
-                var age = now - t;
-                if (age > QUAKE_SHOW_MS || age < -600000) { continue; }   // too old, or a clock mix-up
-                var km = distKm(HOME_LAT, HOME_LON, q.lat, q.lon);
-                var tsu = isTsunami(q.potential);
-                var near = q.mag >= QUAKE_MIN_MAG && km <= QUAKE_RADIUS_KM;
-                var big = q.mag >= QUAKE_BIG_MAG && km <= QUAKE_BIG_RADIUS_KM;
-                if (!tsu && !near && !big) { continue; }
-                var c = { q: q, t: t, age: age, km: km, tsu: tsu };
-                cands.push(c);
-                // a possible tsunami outranks everything, then the newest quake
-                if (!best || (c.tsu && !best.tsu) || (c.tsu === best.tsu && c.t > best.t)) { best = c; }
-            }
-
-            if (!best) {
-                hideQuakeBanner();
-                setDebug('q', 'ok, nothing to report');
-                return;
-            }
-            showQuakeBanner(best);
-            setDebug('q', 'ok, showing M' + best.q.mag.toFixed(1));
-
-            // ping once for anything new and recent (not for old quakes seen after a restart)
-            var pings = 0;
-            for (var j = 0; j < cands.length; j++) {
-                var key = cands[j].q.time + '|' + cands[j].q.mag;
-                if (!quakeSeen[key]) {
-                    quakeSeen[key] = true;
-                    if (cands[j].age < QUAKE_PING_MAX_AGE_MS) {
-                        pings = Math.max(pings, cands[j].tsu ? 5 : 3);
-                    }
-                }
-            }
-            if (pings > 0) { ping(pings); }
-        }
-
-        // Loads data with a <script> tag instead of XMLHttpRequest. Works on any
-        // old browser and follows Google's redirects without special permission.
-        var jsonpCount = 0;
-        function jsonpGet(url, callback, onError) {
-            var name = 'jsonp' + (++jsonpCount) + '_' + new Date().getTime();
-            var done = false;
-            var timer = null;
-            var script = document.createElement('script');
-            function finish() {
-                done = true;
-                if (timer) { clearTimeout(timer); }
-                try { delete window[name]; } catch (e) { window[name] = undefined; }
-                if (script.parentNode) { script.parentNode.removeChild(script); }
-            }
-            window[name] = function(data) {
-                if (done) { return; }
-                finish();
-                callback(data);
-            };
-            script.onerror = function() {
-                if (done) { return; }
-                finish();
-                if (onError) { onError('script error'); }
-            };
-            timer = setTimeout(function() {
-                if (done) { return; }
-                finish();
-                if (onError) { onError('timeout'); }
-            }, 20000);
-            script.src = url + (url.indexOf('?') >= 0 ? '&' : '?') + 'callback=' + name;
-            document.getElementsByTagName('head')[0].appendChild(script);
-        }
-
-        function sourceCodes(sources) {
-            var codes = [];
-            for (var i = 0; sources && i < sources.length; i++) { codes.push(sources[i].httpCode); }
-            return codes.join('/');
-        }
-
-        function fetchQuakes() {
-            if (quakeBusy) { return; }
-            quakeBusy = true;
-            jsonpGet(GOOGLE_RELAY_URL + '?route=quakes', function(d) {
-                quakeBusy = false;
-                if (!d || d.error || !d.quakes) {
-                    setDebug('q', 'failed (' + (d && d.error ? d.error + ' ' + sourceCodes(d.sources) : 'bad data') + ')');
-                    return;
-                }
-                handleQuakes(d.quakes);
-            }, function(err) {
-                quakeBusy = false;
-                setDebug('q', 'failed (' + err + ')');
-            });
-        }
-
-        updateAll();
-        fetchWeather();
-        fetchExchangeRate();
-
-        // Preview the banners without waiting for a real quake: add #testquake or
-        // #testtsunami to the page address.
-        var testMatch = window.location.hash.match(/^#test(quake|tsunami)$/);
-        if (testMatch) {
-            var testIso = new Date(clockNow() - 5 * 60000).toISOString();
-            if (testMatch[1] === 'tsunami') {
-                handleQuakes([{ time: testIso, mag: 7.1, depth: 12, lat: -8.4, lon: 121.4,
-                                place: 'Pusat gempa berada di laut 30 km TimurLaut MBAY-NAGEKEO-NTT',
-                                potential: 'Berpotensi tsunami' }]);
-            } else {
-                handleQuakes([{ time: testIso, mag: 5.6, depth: 35, lat: -9.6, lon: 114.5,
-                                place: 'Pusat gempa berada di laut 120 km BaratDaya Nusa Dua-Bali',
-                                potential: 'Tidak berpotensi tsunami' }]);
-            }
-        } else {
-            fetchQuakes();
-            setInterval(fetchQuakes, QUAKE_POLL_MS);
-        }
-
-        setInterval(updateAll, 1000);
-        setInterval(fetchWeather, 900000);       // Every 15 minutes
-        setInterval(fetchExchangeRate, 3600000); // Every 1 hour
-    </script>
+<header class="topline"><div class="brand">SANUR</div><div class="live">● LIVE</div></header>
+
+<div id="quake-alert" class="alert red">
+  <div class="alert-icon">⚠️</div><div><div class="alert-title" id="quake-title">EARTHQUAKE</div><div class="alert-desc" id="quake-desc"></div></div>
+</div>
+<div id="weather-alert" class="alert amber">
+  <div class="alert-icon">⚠️</div><div><div class="alert-title" id="weather-title">WEATHER CAUTION</div><div class="alert-desc" id="weather-desc"></div></div>
+</div>
+
+<section class="card temp-card">
+<svg class="temp-ring" viewBox="0 0 180 180" aria-label="Feels like temperature">
+  <circle cx="90" cy="90" r="72" fill="none" stroke="#263344" stroke-width="10" stroke-linecap="round" stroke-dasharray="340 453" transform="rotate(-125 90 90)"/>
+  <circle id="temp-arc" cx="90" cy="90" r="72" fill="none" stroke="#36d987" stroke-width="10" stroke-linecap="round" stroke-dasharray="1 453" transform="rotate(-125 90 90)"/>
+  <text id="temp-number" x="90" y="96" text-anchor="middle" font-size="39" font-weight="700" fill="#fff">--°</text>
+  <text x="90" y="116" text-anchor="middle" font-size="10" letter-spacing="1" fill="#9aa9bd">FEELS LIKE</text>
+</svg>
+<div class="temp-caption">SANUR TEMPERATURE <span id="weather-dot" class="dot"></span></div>
+</section>
+
+<section class="card tide-card">
+<div class="section-label">TIDE</div>
+<div class="tide-main">
+  <div id="tide-direction" class="tide-direction rising">↑ Rising</div>
+  <div id="tide-percent" class="tide-percent rising">--%</div>
+</div>
+<div class="tide-times">
+  <div class="tide-time"><small id="next-tide-label">NEXT HIGH TIDE</small><strong id="next-tide-time">--:--</strong></div>
+  <div class="tide-time"><small id="last-tide-label">LAST LOW TIDE</small><strong id="last-tide-time">--:--</strong></div>
+</div>
+</section>
+
+<section class="card bottom-card">
+<div><div class="bottom-label">BALI TIME</div><div class="clock" id="clock" onclick="enableSound()">--:--</div><div class="date" id="date">--</div></div>
+<div style="text-align:right"><div class="bottom-label">AUD → IDR <span id="rate-dot" class="dot"></span></div><div class="rate"><span id="exchange-rate">--</span><span id="rate-trend" class="rate-arrow flat">—</span></div><div class="date">Indonesian rupiah</div></div>
+</section>
+<div id="debug" class="status">Weather: loading | Rate: loading | Quakes: loading | Clock: checking</div>
+
+<script>
+var GOOGLE_RELAY_URL='https://script.google.com/macros/s/AKfycbzbRYVeXK15RCCRpp7oCn0q-7Uy4fxZrJTAAakBJkiQwbQs7y4Kdj9HTcDFpGPJUvBk/exec';
+var HOME_LAT=-8.67,HOME_LON=115.26;
+var QUAKE_MIN_MAG=5.0,QUAKE_RADIUS_KM=300,QUAKE_BIG_MAG=6.0,QUAKE_BIG_RADIUS_KM=600;
+var QUAKE_SHOW_MS=2*60*60*1000,QUAKE_POLL_MS=60000,QUAKE_PING_MAX_AGE_MS=20*60*1000;
+var TIDE_HIGH_M=2.0,TIDE_LOW_M=0.4,BALI_OFFSET_MS=8*60*60*1000;
+var dbg={w:'loading',r:'loading',q:'loading',c:'checking'},timeOffsetMs=0;
+function setDebug(k,v){dbg[k]=v;document.getElementById('debug').textContent='Weather: '+dbg.w+' | Rate: '+dbg.r+' | Quakes: '+dbg.q+' | Clock: '+dbg.c}
+function pad2(n){return n<10?'0'+n:''+n}
+function ymd(d){return d.getUTCFullYear()+'-'+pad2(d.getUTCMonth()+1)+'-'+pad2(d.getUTCDate())}
+function clockNow(){return Date.now()+timeOffsetMs}
+function baliDate(ms){return new Date(ms+BALI_OFFSET_MS)}
+function formatTime12(ms){var d=baliDate(ms),h=d.getUTCHours(),m=d.getUTCMinutes(),ap=h>=12?'PM':'AM';h=h%12||12;return h+':'+pad2(m)+' '+ap}
+function formatOffset(ms){var s=Math.round(Math.abs(ms)/1000);if(s<2)return 'in sync';return (ms>0?'+':'-')+Math.floor(s/60)+'m '+s%60+'s fixed'}
+function learnClock(xhr,sent,url){try{if(url.indexOf('data.json')<0)return;var hdr=xhr.getResponseHeader('Date');if(!hdr)return;var age=parseInt(xhr.getResponseHeader('Age'),10);if(age>5)return;var server=new Date(hdr).getTime();if(isNaN(server))return;var got=Date.now(),trip=got-s;if(trip>8000)return;timeOffsetMs=Math.round(server+500-(s+trip/2));setDebug('c',formatOffset(timeOffsetMs))}catch(e){}}
+function updateClock(){var d=baliDate(clockNow()),h=d.getUTCHours(),ap=h>=12?'PM':'AM';h=h%12||12;document.getElementById('clock').textContent=h+':'+pad2(d.getUTCMinutes())+' '+ap;var days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'],months=['January','February','March','April','May','June','July','August','September','October','November','December'];document.getElementById('date').textContent=days[d.getUTCDay()]+', '+d.getUTCDate()+' '+months[d.getUTCMonth()]}
+function updateTide(){var anchor=Date.UTC(2026,10,18,8,33,0),half=22350*1000,now=clockNow(),n=Math.floor((now-anchor)/half)+1,event=anchor+n*half,nextHigh=(n%2===0),last=event-half;var rising=nextHigh;var phase=(now-anchor)/half,height=(TIDE_HIGH_M+TIDE_LOW_M)/2+(TIDE_HIGH_M-TIDE_LOW_M)/2*Math.cos(Math.PI*phase),pct=Math.max(0,Math.min(100,Math.round(height/TIDE_HIGH_M*100)));var dir=document.getElementById('tide-direction');dir.textContent=rising?'↑ Rising':'↓ Falling';dir.className='tide-direction '+(rising?'rising':'falling');var pe=document.getElementById('tide-percent');pe.textContent=pct+'%';pe.className='tide-percent '+(rising?'rising':'falling');document.getElementById('next-tide-label').textContent='NEXT '+(nextHigh?'HIGH':'LOW')+' TIDE';document.getElementById('last-tide-label').textContent='LAST '+(nextHigh?'LOW':'HIGH')+' TIDE';document.getElementById('next-tide-time').textContent=formatTime12(event);document.getElementById('last-tide-time').textContent=formatTime12(last)}
+function updateAll(){try{updateClock();updateTide()}catch(e){}}
+function legacyGet(url,cb,err){try{var x=new XMLHttpRequest();x.open('GET',url,true);x.timeout=15000;var sent=Date.now();x.onreadystatechange=function(){if(x.readyState===4){if(x.status===200){learnClock(x,sent,url);try{cb(JSON.parse(x.responseText))}catch(e){if(err)err('bad data')}}else if(err)err(x.status)}};x.send()}catch(e){if(err)err('exception')}}
+function dataUrl(){return 'data.json?t='+Date.now()}
+function temperatureColour(t){return t<28?'#36d987':t<32?'#f2c94c':t<36?'#ff9638':'#ff453a'}
+var weatherWasActive=false,weatherLevel=0;
+function applyWeather(data,source){if(!data||!data.current)return false;var c=data.current,feel=Number(c.apparent_temperature),code=Number(c.weather_code),rain=Number(c.precipitation),wind=Number(c.wind_speed_10m),gust=Number(c.wind_gusts_10m);if(!isFinite(feel)||!isFinite(code))return false;
+document.getElementById('temp-number').textContent=Math.round(feel)+'°';var col=temperatureColour(feel),arc=document.getElementById('temp-arc');arc.setAttribute('stroke',col);arc.setAttribute('stroke-dasharray',(Math.max(0,Math.min(100,(feel/45)*100))/100*340).toFixed(1)+' 453');document.getElementById('weather-dot').className='dot live';setDebug('w','ok ('+source+')');
+var level=0,title='',desc='';if(code>=95){level=2;title='SEVERE THUNDERSTORM';desc='Thunderstorm conditions detected near Sanur.'}
+if(isFinite(gust)&&gust>=60){level=2;title='DANGEROUS WIND GUSTS';desc='Wind gusts around '+Math.round(gust)+' km/h. Seek shelter and avoid exposed areas.'}
+if(isFinite(rain)&&rain>=15&&level<2){level=2;title='VERY HEAVY RAIN';desc='Very heavy rainfall detected: '+rain.toFixed(1)+' mm.'}
+if(level<2&&isFinite(wind)&&wind>=40){level=1;title='STRONG WINDS';desc='Sustained wind around '+Math.round(wind)+' km/h. Take care outdoors.'}
+if(level<2&&isFinite(rain)&&rain>=7.5){level=1;title='HEAVY RAIN';desc='Heavy rainfall detected: '+rain.toFixed(1)+' mm. Take care outdoors.'}
+var box=document.getElementById('weather-alert');if(level){box.className='alert active '+(level===2?'red':'amber');document.getElementById('weather-title').textContent=title;document.getElementById('weather-desc').textContent=desc;if(!weatherWasActive||level>weatherLevel)shortWeatherPing();}else box.className='alert';weatherWasActive=!!level;weatherLevel=level;return true}
+function fetchWeather(){legacyGet(dataUrl(),function(d){if(!applyWeather(d&&d.weather,'relay'))setDebug('w','failed (bad data)')},function(e){document.getElementById('weather-dot').className='dot';setDebug('w','failed ('+e+')')})}
+function formatNumber(n){return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,',')}
+var lastRate=null;
+function applyRates(data){if(!data||!data.rates)return false;var keys=Object.keys(data.rates).sort();if(!keys.length)return false;var latest=data.rates[keys[keys.length-1]].IDR,prev=keys.length>1?data.rates[keys[keys.length-2]].IDR:null;if(!latest)return false;document.getElementById('exchange-rate').textContent=formatNumber(latest);var trend=document.getElementById('rate-trend');if(prev===null||Math.round(prev)===Math.round(latest)){trend.textContent='—';trend.className='rate-arrow flat'}else if(latest>prev){trend.textContent='▲';trend.className='rate-arrow up'}else{trend.textContent='▼';trend.className='rate-arrow down'}document.getElementById('rate-dot').className='dot live';setDebug('r','ok');return true}
+function fetchExchangeRate(){legacyGet(dataUrl(),function(d){if(!applyRates(d&&d.rates))setDebug('r','failed (no rates)')},function(e){setDebug('r','failed ('+e+')')})}
+
+var audioCtx=null,audioReady=false;
+// Ask browsers that support the Screen Wake Lock API to keep the display awake.
+// Chrome 36 does not support this API, but the fallback is harmless.
+var dashboardWakeLock=null;
+function requestDashboardWakeLock(){
+  try{
+    if(navigator.wakeLock&&navigator.wakeLock.request){
+      navigator.wakeLock.request('screen').then(function(lock){dashboardWakeLock=lock;lock.addEventListener('release',function(){dashboardWakeLock=null;});}).catch(function(){});
+    }
+  }catch(e){}
+}
+function enableSound(){try{var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;audioCtx=audioCtx||new AC();if(audioCtx.resume)audioCtx.resume();audioReady=true;setDebug('c','sound enabled')}catch(e){}}
+function toneAt(ctx,t,f,dur,volume){var o=ctx.createOscillator(),g=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+.015);g.gain.setValueAtTime(volume,t+Math.max(.025,dur-.04));g.gain.exponentialRampToValueAtTime(.0001,t+dur);o.connect(g);g.connect(ctx.destination);o.start(t);o.stop(t+dur+.02)}
+function alarm(kind){try{enableSound();if(!audioCtx)return;var start=audioCtx.currentTime+.08,end=start+10;if(kind==='tsunami'){for(var t=start;t<end-.15;t+=.85){toneAt(audioCtx,t,1500,.18,.8);toneAt(audioCtx,t+.22,1150,.18,.8);toneAt(audioCtx,t+.44,1500,.18,.8)}}else{for(var q=start;q<end-.25;q+=1.25){toneAt(audioCtx,q,520,.28,.65);toneAt(audioCtx,q+.38,520,.28,.65)}}}catch(e){}}
+function shortWeatherPing(){try{enableSound();if(!audioCtx)return;var t=audioCtx.currentTime+.05;toneAt(audioCtx,t,880,.18,.35);toneAt(audioCtx,t+.23,1100,.18,.35)}catch(e){}}
+var COMPASS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'],quakeBusy=false,quakeSeen={};
+function rad(d){return d*Math.PI/180}
+function distKm(a,b,c,d){var x=rad(c-a),y=rad(d-b),z=Math.pow(Math.sin(x/2),2)+Math.cos(rad(a))*Math.cos(rad(c))*Math.pow(Math.sin(y/2),2);return 6371*2*Math.atan2(Math.sqrt(z),Math.sqrt(1-z))}
+function bearing(a,b,c,d){var y=Math.sin(rad(d-b))*Math.cos(rad(c)),x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return(Math.atan2(y,x)*180/Math.PI+360)%360}
+function compass(deg){return COMPASS[Math.floor((((deg%360)+360+11.25)%360)/22.5)]}
+function isTsunami(s){var t=String(s||'').toLowerCase();return /berpotensi\\s+tsunami/.test(t)&&!/tidak\\s+berpotensi/.test(t)}
+function timeAgo(ms){var m=Math.round(ms/60000);return m<1?'just now':m<60?m+' min ago':Math.floor(m/60)+'h '+m%60+'m ago'}
+function hideQuake(){document.getElementById('quake-alert').className='alert'}
+function showQuake(c){var q=c.q,tsu=c.tsu,place=String(q.place||'').replace(/^Pusat gempa berada di (laut|darat)\\s*/i,''),parts=[];if(place)parts.push(place);parts.push(Math.round(c.km)+' km '+compass(bearing(HOME_LAT,HOME_LON,q.lat,q.lon))+' of Sanur');if(!isNaN(q.depth))parts.push('depth '+Math.round(q.depth)+' km');parts.push(formatTime12(c.t)+' ('+timeAgo(c.age)+')');if(tsu)parts.push('BMKG reports possible tsunami potential. Check official BMKG instructions immediately.');document.getElementById('quake-title').textContent=(tsu?'POSSIBLE TSUNAMI · ':'')+'EARTHQUAKE M'+q.mag.toFixed(1);document.getElementById('quake-desc').textContent=parts.join(' · ');document.getElementById('quake-alert').className='alert active '+(tsu?'red':'amber')}
+function handleQuakes(list){var now=clockNow(),best=null,cands=[];for(var i=0;i<list.length;i++){var q=list[i];if(typeof q.mag!=='number'||typeof q.lat!=='number'||typeof q.lon!=='number')continue;var t=new Date(q.time).getTime();if(isNaN(t))continue;var age=now-t;if(age>QUAKE_SHOW_MS||age< -600000)continue;var km=distKm(HOME_LAT,HOME_LON,q.lat,q.lon),tsu=isTsunami(q.potential),near=q.mag>=QUAKE_MIN_MAG&&km<=QUAKE_RADIUS_KM,big=q.mag>=QUAKE_BIG_MAG&&km<=QUAKE_BIG_RADIUS_KM;if(!tsu&&!near&&!big)continue;var c={q:q,t:t,age:age,km:km,tsu:tsu};cands.push(c);if(!best||(tsu&&!best.tsu)||(tsu===best.tsu&&t>best.t))best=c}
+if(!best){hideQuake();setDebug('q','ok, nothing to report');return}showQuake(best);setDebug('q','ok, showing M'+best.q.mag.toFixed(1));var newTsu=false,newQuake=false;for(var j=0;j<cands.length;j++){var key=cands[j].q.time+'|'+cands[j].q.mag;if(!quakeSeen[key]){quakeSeen[key]=true;if(cands[j].age<QUAKE_PING_MAX_AGE_MS){if(cands[j].tsu)newTsu=true;else newQuake=true}}}if(newTsu)alarm('tsunami');else if(newQuake)alarm('quake')}
+var jsonpCount=0;
+function jsonpGet(url,cb,err){var name='jsonp'+(++jsonpCount)+'_'+Date.now(),done=false,timer,script=document.createElement('script');function finish(){done=true;clearTimeout(timer);try{delete window[name]}catch(e){window[name]=undefined}if(script.parentNode)script.parentNode.removeChild(script)}window[name]=function(d){if(done)return;finish();cb(d)};script.onerror=function(){if(done)return;finish();if(err)err('script error')};timer=setTimeout(function(){if(done)return;finish();if(err)err('timeout')},20000);script.src=url+(url.indexOf('?')>=0?'&':'?')+'callback='+name;document.head.appendChild(script)}
+function fetchQuakes(){if(quakeBusy)return;quakeBusy=true;jsonpGet(GOOGLE_RELAY_URL+'?route=quakes',function(d){quakeBusy=false;if(!d||d.error||!d.quakes){setDebug('q','failed ('+(d&&d.error?d.error:'bad data')+')');return}handleQuakes(d.quakes)},function(e){quakeBusy=false;setDebug('q','failed ('+e+')');});}
+requestDashboardWakeLock();document.addEventListener('visibilitychange',function(){if(!document.hidden)requestDashboardWakeLock();},false);
+updateAll();fetchWeather();fetchExchangeRate();
+var test=location.hash.match(/^#test(quake|tsunami)$/);if(test){var iso=new Date(clockNow()-5*60000).toISOString();if(test[1]==='tsunami')handleQuakes([{time:iso,mag:7.1,depth:12,lat:-8.4,lon:121.4,place:'Offshore NTT',potential:'Berpotensi tsunami'}]);else handleQuakes([{time:iso,mag:5.6,depth:35,lat:-9.6,lon:114.5,place:'South of Bali',potential:'Tidak berpotensi tsunami'}])}else{fetchQuakes();setInterval(fetchQuakes,QUAKE_POLL_MS)}
+setInterval(updateAll,1000);setInterval(fetchWeather,900000);setInterval(fetchExchangeRate,12*60*60*1000);
+</script>
 </body>
 </html>
