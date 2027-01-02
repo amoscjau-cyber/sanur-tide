@@ -27,8 +27,8 @@ body{background:#05080e;color:#fff;font-family:Arial,Helvetica,sans-serif;height
 .tide-time{background:#111d2c;border-radius:12px;padding:clamp(10px,2vh,16px)}
 .tide-time small{display:block;color:#91a0b5;font-size:clamp(.68rem,1.8vw,.82rem);letter-spacing:.7px;margin-bottom:7px}
 .tide-time strong{font-size:clamp(1.1rem,3vw,1.4rem)}
-.temp-ring{width:min(42vh,52vw,250px);height:auto;max-height:calc(100% - 24px);display:block}
-.temp-caption{color:#9aa9bd;font-size:clamp(.78rem,2vw,.95rem);letter-spacing:1.4px;margin-top:3px}
+.temp-caption{color:#9aa9bd;font-size:clamp(.78rem,2vw,.95rem);letter-spacing:1.4px;margin-top:3px;text-align:center}
+.temp-number{font-size:clamp(4.2rem,15vw,6.2rem);font-weight:800;line-height:1.05;letter-spacing:-2px;color:#ff9638;text-align:center}
 .bottom-card{display:grid;flex:0 0 auto;min-height:100px;grid-template-columns:1fr 1fr;gap:12px;align-items:center;padding:12px 14px}
 .bottom-label{font-size:clamp(.7rem,1.8vw,.82rem);color:#91a0b5;letter-spacing:1px;margin-bottom:6px}
 .clock,.rate{font-size:clamp(1.65rem,5.2vw,2.2rem);font-weight:700;white-space:nowrap;line-height:1.1}
@@ -36,12 +36,12 @@ body{background:#05080e;color:#fff;font-family:Arial,Helvetica,sans-serif;height
 .date{font-size:.76rem;color:#91a0b5;margin-top:5px}
 .status{font-size:.64rem;color:#8997aa;line-height:1.4;padding:1px 3px;word-break:break-word;flex:0 0 auto}
 .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#333;margin-left:5px;vertical-align:middle}.dot.live{background:#36d987}
-@media(min-width:600px){body{padding:12px 16px}.temp-ring{width:min(40vh,250px)}}
+@media(min-width:600px){body{padding:12px 16px}}
 @media(max-height:700px){
  body{gap:5px;padding:5px 7px}.topline{min-height:25px}
  .tide-card,.temp-card{min-height:145px;padding:8px 10px}
  .tide-main{margin-bottom:8px}.tide-time{padding:7px}
- .temp-ring{width:min(30vh,185px)}
+ .temp-number{font-size:clamp(3.8rem,13vw,5.2rem)}
  .bottom-card{min-height:78px;padding:7px 10px}
  .clock,.rate{font-size:clamp(1.35rem,4.8vw,1.8rem)}
  .date{font-size:.68rem}.status{font-size:.58rem}
@@ -71,13 +71,8 @@ body{background:#05080e;color:#fff;font-family:Arial,Helvetica,sans-serif;height
 </section>
 
 <section class="card temp-card">
-<svg class="temp-ring" viewBox="0 0 180 180" aria-label="Feels like temperature">
-  <circle cx="90" cy="90" r="72" fill="none" stroke="#263344" stroke-width="10" stroke-linecap="round" stroke-dasharray="340 453" transform="rotate(-125 90 90)"/>
-  <circle id="temp-arc" cx="90" cy="90" r="72" fill="none" stroke="#36d987" stroke-width="10" stroke-linecap="round" stroke-dasharray="1 453" transform="rotate(-125 90 90)"/>
-  <text id="temp-number" x="90" y="96" text-anchor="middle" font-size="39" font-weight="700" fill="#fff">--°</text>
-  <text x="90" y="116" text-anchor="middle" font-size="10" letter-spacing="1" fill="#9aa9bd">FEELS LIKE</text>
-</svg>
-<div class="temp-caption">SANUR TEMPERATURE <span id="weather-dot" class="dot"></span></div>
+<div class="temp-caption">SANUR TEMPERATURE · FEELS LIKE <span id="weather-dot" class="dot"></span></div>
+<div id="temp-number" class="temp-number">--°</div>
 </section>
 
 <section class="card bottom-card">
@@ -109,7 +104,7 @@ function dataUrl(){return 'data.json?t='+Date.now()}
 function temperatureColour(t){return t<28?'#36d987':t<32?'#f2c94c':t<36?'#ff9638':'#ff453a'}
 var weatherWasActive=false,weatherLevel=0;
 function applyWeather(data,source){if(!data||!data.current)return false;var c=data.current,feel=Number(c.apparent_temperature),code=Number(c.weather_code),rain=Number(c.precipitation),wind=Number(c.wind_speed_10m),gust=Number(c.wind_gusts_10m);if(!isFinite(feel)||!isFinite(code))return false;
-document.getElementById('temp-number').textContent=Math.round(feel)+'°';var col=temperatureColour(feel),arc=document.getElementById('temp-arc');arc.setAttribute('stroke',col);arc.setAttribute('stroke-dasharray',(Math.max(0,Math.min(100,(feel/45)*100))/100*340).toFixed(1)+' 453');document.getElementById('weather-dot').className='dot live';setDebug('w','ok ('+source+')');
+document.getElementById('temp-number').textContent=Math.round(feel)+'°';var col=temperatureColour(feel);document.getElementById('temp-number').style.color=col;document.getElementById('weather-dot').className='dot live';setDebug('w','ok ('+source+')');
 var level=0,title='',desc='';if(code>=95){level=2;title='SEVERE THUNDERSTORM';desc='Thunderstorm conditions detected near Sanur.'}
 if(isFinite(gust)&&gust>=60){level=2;title='DANGEROUS WIND GUSTS';desc='Wind gusts around '+Math.round(gust)+' km/h. Seek shelter and avoid exposed areas.'}
 if(isFinite(rain)&&rain>=15&&level<2){level=2;title='VERY HEAVY RAIN';desc='Very heavy rainfall detected: '+rain.toFixed(1)+' mm.'}
