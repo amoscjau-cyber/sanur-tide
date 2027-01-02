@@ -2,7 +2,7 @@
   "weather": {
     "latitude": -8.611599,
     "longitude": 115.249565,
-    "generationtime_ms": 0.16760826110839844,
+    "generationtime_ms": 18.356800079345703,
     "utc_offset_seconds": 0,
     "timezone": "GMT",
     "timezone_abbreviation": "GMT",
@@ -13,15 +13,25 @@
       "temperature_2m": "°C",
       "apparent_temperature": "°C",
       "weather_code": "wmo code",
-      "relative_humidity_2m": "%"
+      "relative_humidity_2m": "%",
+      "precipitation": "mm",
+      "rain": "mm",
+      "showers": "mm",
+      "wind_speed_10m": "km/h",
+      "wind_gusts_10m": "km/h"
     },
     "current": {
-      "time": "2027-01-02T02:45",
+      "time": "2027-01-02T03:00",
       "interval": 900,
-      "temperature_2m": 31.1,
-      "apparent_temperature": 39.4,
-      "weather_code": 2,
-      "relative_humidity_2m": 70
+      "temperature_2m": 31.3,
+      "apparent_temperature": 39.5,
+      "weather_code": 3,
+      "relative_humidity_2m": 70,
+      "precipitation": 0.00,
+      "rain": 0.00,
+      "showers": 0.00,
+      "wind_speed_10m": 4.7,
+      "wind_gusts_10m": 19.1
     }
   },
   "rates": {
